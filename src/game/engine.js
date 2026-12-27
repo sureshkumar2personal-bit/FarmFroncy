@@ -1,0 +1,890 @@
+import {
+  PLAY_AREA,
+  ITEMS,
+  ANIMALS,
+  BEAR_TYPES,
+  FACTORIES,
+  FACTORY_ORDER,
+  SHOP_UPGRADES,
+} from './data.js';
+import { sfx } from './sound.js';
+
+let nextUid = 1;
+const uid = (prefix) => `${prefix}_${nextUid++}`;
+
+export function getShopStats(upgrades, key) {
+  const lvl = Math.max(1, Math.min(SHOP_UPGRADES[key].maxLevel, upgrades[key] || 1));
+  return SHOP_UPGRADES[key].stats[lvl - 1];
+}
+
+export function getWarehouseUsed(warehouse) {
+  let used = 0;
+  for (const [itemId, count] of Object.entries(warehouse)) {
+    if (count > 0 && ITEMS[itemId]) {
+      used += count * ITEMS[itemId].size;
+    }
+  }
+  return used;
+}
+
+export function createInitialGameState(level, upgrades) {
+  const wellStats = getShopStats(upgrades, 'well');
+  const totalCells = PLAY_AREA.grassCols * PLAY_AREA.grassRows;
+  const grass = Array.from({ length: totalCells }, (_, i) => {
+    const col = i % PLAY_AREA.grassCols;
+    const row = Math.floor(i / PLAY_AREA.grassCols);
+    // Start with a cozy tuft of grass in the middle so animals can eat right away!
+    const inCenter = col >= 3 && col <= 6 && row >= 2 && row <= 3;
+    return inCenter ? 90 : 0;
+  });
+
+  const meadow = PLAY_AREA.meadow;
+  const animals = [];
+  for (const [type, count] of Object.entries(level.startAnimals || {})) {
+    for (let i = 0; i < count; i++) {
+      animals.push(spawnAnimalObj(type, meadow));
+    }
+  }
+
+  const factories = {};
+  for (const fid of FACTORY_ORDER) {
+    factories[fid] = {
+      id: fid,
+      level: level.startFactories.includes(fid) ? 1 : 0,
+      processing: false,
+      timer: 0,
+      duration: FACTORIES[fid].processTime,
+      batchCount: 0,
+    };
+  }
+
+  const bearTimers = (level.bears || []).map((b) => ({
+    type: b.type,
+    interval: b.interval,
+    nextAt: b.firstAt,
+  }));
+
+  return {
+    level,
+    upgrades: { ...upgrades },
+    elapsed: 0,
+    paused: false,
+    status: 'playing', // 'playing' | 'won' | 'lost'
+    money: level.startMoney,
+    water: wellStats.maxWater,
+    maxWater: wellStats.maxWater,
+    refillCost: wellStats.refillCost,
+    autoWater: wellStats.autoWater,
+    autoWaterCooldown: 2.0,
+    warehouse: {},
+    warehouseCap: getShopStats(upgrades, 'warehouse').capacity,
+    grass,
+    animals,
+    items: [],
+    bears: [],
+    bearTimers,
+    factories,
+    truck: {
+      status: 'idle', // 'idle' | 'going' | 'returning'
+      timer: 0,
+      duration: getShopStats(upgrades, 'truck').tripTime,
+      cargo: {},
+      pendingCash: 0,
+    },
+    plane: {
+      status: 'idle', // 'idle' | 'flying'
+      timer: 0,
+      duration: getShopStats(upgrades, 'plane').tripTime,
+      order: {},
+    },
+    stats: {
+      collected: {},
+      bearsCaught: 0,
+      earned: 0,
+      itemsSold: 0,
+      lostAnimals: 0,
+    },
+    effects: {
+      floats: [],
+      ripples: [],
+      shake: 0,
+    },
+    medal: null,
+  };
+}
+
+function spawnAnimalObj(type, meadow) {
+  const def = ANIMALS[type];
+  const pad = 42;
+  const x = meadow.x + pad + Math.random() * (meadow.w - pad * 2);
+  const y = meadow.y + pad + Math.random() * (meadow.h - pad * 2);
+  return {
+    uid: uid(type),
+    type,
+    x,
+    y,
+    tx: x,
+    ty: y,
+    facing: Math.random() > 0.5 ? 1 : -1,
+    hunger: def.role === 'producer' ? 92 + Math.random() * 8 : 100,
+    produceTimer: def.produceInterval ? def.produceInterval * (0.55 + Math.random() * 0.4) : 0,
+    wanderTimer: 1 + Math.random() * 2,
+    eatTimer: 0,
+    stunTimer: 0,
+    bumpCount: 0,
+    barkCooldown: 0,
+  };
+}
+
+function addFloat(state, x, y, text, color = '#ffe35c') {
+  state.effects.floats.push({
+    id: uid('fl'),
+    x,
+    y,
+    text,
+    color,
+    life: 1.05,
+  });
+}
+
+function addRipple(state, x, y) {
+  state.effects.ripples.push({
+    id: uid('rp'),
+    x,
+    y,
+    life: 0.55,
+  });
+}
+
+export function getGoalProgress(state, goal) {
+  if (goal.type === 'collect') {
+    return {
+      current: state.stats.collected[goal.item] || 0,
+      target: goal.target,
+      done: (state.stats.collected[goal.item] || 0) >= goal.target,
+    };
+  }
+  if (goal.type === 'money') {
+    return {
+      current: Math.floor(state.money),
+      target: goal.target,
+      done: state.money >= goal.target,
+    };
+  }
+  if (goal.type === 'catchBear') {
+    return {
+      current: state.stats.bearsCaught,
+      target: goal.target,
+      done: state.stats.bearsCaught >= goal.target,
+    };
+  }
+  return { current: 0, target: 1, done: false };
+}
+
+function cellIndexAt(x, y) {
+  const m = PLAY_AREA.meadow;
+  if (x < m.x || x > m.x + m.w || y < m.y || y > m.y + m.h) return -1;
+  const col = Math.min(PLAY_AREA.grassCols - 1, Math.max(0, Math.floor(((x - m.x) / m.w) * PLAY_AREA.grassCols)));
+  const row = Math.min(PLAY_AREA.grassRows - 1, Math.max(0, Math.floor(((y - m.y) / m.h) * PLAY_AREA.grassRows)));
+  return row * PLAY_AREA.grassCols + col;
+}
+
+function cellCenter(idx) {
+  const m = PLAY_AREA.meadow;
+  const col = idx % PLAY_AREA.grassCols;
+  const row = Math.floor(idx / PLAY_AREA.grassCols);
+  const cw = m.w / PLAY_AREA.grassCols;
+  const ch = m.h / PLAY_AREA.grassRows;
+  return { x: m.x + (col + 0.5) * cw, y: m.y + (row + 0.5) * ch };
+}
+
+function hydratePatch(state, cx, cy) {
+  const idx = cellIndexAt(cx, cy);
+  if (idx < 0) return false;
+  const col = idx % PLAY_AREA.grassCols;
+  const row = Math.floor(idx / PLAY_AREA.grassCols);
+  let watered = false;
+  for (let dr = -1; dr <= 1; dr++) {
+    for (let dc = -1; dc <= 1; dc++) {
+      const nr = row + dr;
+      const nc = col + dc;
+      if (nr < 0 || nr >= PLAY_AREA.grassRows || nc < 0 || nc >= PLAY_AREA.grassCols) continue;
+      // Diamond/plus + corners slightly softer
+      const boost = dr === 0 && dc === 0 ? 100 : Math.abs(dr) + Math.abs(dc) === 1 ? 82 : 48;
+      const ni = nr * PLAY_AREA.grassCols + nc;
+      if (state.grass[ni] < boost) {
+        state.grass[ni] = boost;
+        watered = true;
+      }
+    }
+  }
+  return watered;
+}
+
+export function spawnItem(state, itemId, x, y, life = 28, isImport = false) {
+  const m = PLAY_AREA.meadow;
+  const clampedX = Math.max(m.x + 24, Math.min(m.x + m.w - 24, x));
+  const clampedY = Math.max(m.y + 24, Math.min(m.y + m.h - 24, y));
+  state.items.push({
+    uid: uid('it'),
+    itemId,
+    x: clampedX,
+    y: clampedY,
+    vy: -65,
+    z: isImport ? 120 : 18,
+    life,
+    maxLife: life,
+    isImport,
+  });
+}
+
+// --- PLAYER ACTIONS ---
+
+export function waterGround(state, x, y) {
+  if (state.status !== 'playing' || state.paused) return;
+  const idx = cellIndexAt(x, y);
+  if (idx < 0) return;
+  if (state.water <= 0) {
+    if (state.refillCost === 0 || state.money >= state.refillCost) {
+      refillWell(state);
+    } else {
+      sfx.error();
+      addFloat(state, 500, 92, 'No water!', '#ff8a80');
+      return;
+    }
+  }
+  const watered = hydratePatch(state, x, y);
+  if (!watered) return;
+  state.water = Math.max(0, state.water - 1);
+  addRipple(state, x, y);
+  sfx.splash();
+}
+
+export function refillWell(state) {
+  if (state.status !== 'playing' || state.paused) return;
+  if (state.water >= state.maxWater) return;
+  if (state.money < state.refillCost) {
+    sfx.error();
+    addFloat(state, 500, 92, `Need $${state.refillCost}`, '#ff8a80');
+    return;
+  }
+  state.money -= state.refillCost;
+  state.water = state.maxWater;
+  sfx.wellRefill();
+  addFloat(state, 500, 74, state.refillCost > 0 ? `-$${state.refillCost} Refilled!` : 'Refilled!', '#80d8ff');
+}
+
+export function buyAnimal(state, type) {
+  if (state.status !== 'playing' || state.paused) return;
+  if (!state.level.allowedAnimals.includes(type)) return;
+  const def = ANIMALS[type];
+  if (!def) return;
+  if (state.money < def.cost) {
+    sfx.error();
+    addFloat(state, 500, 140, `Need $${def.cost}!`, '#ff8a80');
+    return;
+  }
+  state.money -= def.cost;
+  const animal = spawnAnimalObj(type, PLAY_AREA.meadow);
+  state.animals.push(animal);
+  sfx.buy();
+  addFloat(state, animal.x, animal.y - 26, `-$${def.cost} ${def.name}`, '#fff59d');
+}
+
+export function collectItem(state, itemUid, fromCat = false) {
+  if (state.status !== 'playing' || state.paused) return false;
+  const idx = state.items.findIndex((it) => it.uid === itemUid);
+  if (idx === -1) return false;
+  const item = state.items[idx];
+  const def = ITEMS[item.itemId];
+  const used = getWarehouseUsed(state.warehouse);
+  if (used + def.size > state.warehouseCap) {
+    if (!fromCat) {
+      sfx.error();
+      addFloat(state, item.x, item.y - 22, 'Warehouse Full!', '#ff8a80');
+    }
+    return false;
+  }
+  state.items.splice(idx, 1);
+  state.warehouse[item.itemId] = (state.warehouse[item.itemId] || 0) + 1;
+  state.stats.collected[item.itemId] = (state.stats.collected[item.itemId] || 0) + 1;
+  sfx.collect();
+  addFloat(state, item.x, item.y - 18, `+1 ${def.name}`, '#b9f6ca');
+  return true;
+}
+
+export function clickBear(state, bearUid, powerMultiplier = 1) {
+  if (state.status !== 'playing' || state.paused) return false;
+  const bear = state.bears.find((b) => b.uid === bearUid);
+  if (!bear || bear.state !== 'roaming') return false;
+  const cagePower = getShopStats(state.upgrades, 'cage').clickPower * powerMultiplier;
+  bear.cageProgress += cagePower;
+  bear.shakeCount = (bear.shakeCount || 0) + 1;
+  bear.shakeTimer = 0.22;
+  const def = BEAR_TYPES[bear.type];
+  if (bear.cageProgress >= def.clicksToCage) {
+    bear.state = 'caged';
+    bear.cageProgress = def.clicksToCage;
+    state.stats.bearsCaught += 1;
+    sfx.bearCaged();
+    addFloat(state, bear.x, bear.y - 34, `${def.name} Caged!`, '#ffe35c');
+    state.bears = state.bears.filter((b) => b.uid !== bearUid);
+    spawnItem(state, bear.type, bear.x, bear.y, 40);
+    return true;
+  }
+  sfx.cageHit();
+  return true;
+}
+
+export function buildOrTriggerFactory(state, fid) {
+  if (state.status !== 'playing' || state.paused) return;
+  const fDef = FACTORIES[fid];
+  const f = state.factories[fid];
+  if (!f || !fDef) return;
+  if (f.level === 0 && !state.level.allowedFactories.includes(fid)) return;
+
+  if (f.level === 0) {
+    if (state.money < fDef.buildCost) {
+      sfx.error();
+      addFloat(state, fDef.x, fDef.y - 24, `Need $${fDef.buildCost}`, '#ff8a80');
+      return;
+    }
+    state.money -= fDef.buildCost;
+    f.level = 1;
+    sfx.upgrade();
+    addFloat(state, fDef.x, fDef.y - 30, `Built ${fDef.name}!`, '#b9f6ca');
+    return;
+  }
+
+  if (f.processing) {
+    addFloat(state, fDef.x, fDef.y - 24, 'Working...', '#ffe082');
+    return;
+  }
+
+  // Determine how many sets of inputs we have (up to factory level = batch size)
+  const maxBatch = f.level;
+  let available = Infinity;
+  for (const inp of fDef.inputs) {
+    available = Math.min(available, state.warehouse[inp] || 0);
+  }
+  if (available <= 0) {
+    const missingNames = fDef.inputs
+      .filter((inp) => (state.warehouse[inp] || 0) <= 0)
+      .map((inp) => ITEMS[inp].name)
+      .join(' + ');
+    sfx.error();
+    addFloat(state, fDef.x, fDef.y - 28, `Need ${missingNames}`, '#ff8a80');
+    return;
+  }
+
+  const batch = Math.min(maxBatch, available);
+  for (const inp of fDef.inputs) {
+    state.warehouse[inp] -= batch;
+    if (state.warehouse[inp] <= 0) delete state.warehouse[inp];
+  }
+
+  const speedMult = f.level === 1 ? 1 : f.level === 2 ? 1.35 : 1.75;
+  f.processing = true;
+  f.duration = fDef.processTime / speedMult;
+  f.timer = f.duration;
+  f.batchCount = batch;
+  sfx.factoryStart();
+  addFloat(state, fDef.x, fDef.y - 24, `Making ${batch}× ${ITEMS[fDef.output].name}`, '#fff59d');
+}
+
+export function upgradeFactory(state, fid) {
+  if (state.status !== 'playing' || state.paused) return;
+  const fDef = FACTORIES[fid];
+  const f = state.factories[fid];
+  if (!f || !fDef || f.level === 0 || f.level >= 3) return;
+  const cost = fDef.upgradeCosts[f.level];
+  if (state.money < cost) {
+    sfx.error();
+    addFloat(state, fDef.x, fDef.y - 24, `Need $${cost}`, '#ff8a80');
+    return;
+  }
+  state.money -= cost;
+  f.level += 1;
+  sfx.upgrade();
+  addFloat(state, fDef.x, fDef.y - 30, `${fDef.name} Lv ${f.level}!`, '#80d8ff');
+}
+
+export function sendTruck(state, cargo) {
+  if (state.status !== 'playing' || state.truck.status !== 'idle') return false;
+  const truckStats = getShopStats(state.upgrades, 'truck');
+  let totalCash = 0;
+  let totalItems = 0;
+  let totalSize = 0;
+  const actualCargo = {};
+  for (const [itemId, count] of Object.entries(cargo)) {
+    const def = ITEMS[itemId];
+    if (!def || count <= 0) continue;
+    const have = state.warehouse[itemId] || 0;
+    const maxByCap = Math.floor((truckStats.capacity - totalSize) / def.size);
+    const send = Math.min(have, count, maxByCap);
+    if (send <= 0) continue;
+    state.warehouse[itemId] -= send;
+    if (state.warehouse[itemId] <= 0) delete state.warehouse[itemId];
+    actualCargo[itemId] = send;
+    totalCash += send * def.sell;
+    totalItems += send;
+    totalSize += send * def.size;
+  }
+  if (totalItems === 0) return false;
+  state.truck.status = 'going';
+  state.truck.duration = truckStats.tripTime;
+  state.truck.timer = truckStats.tripTime * 0.62;
+  state.truck.cargo = actualCargo;
+  state.truck.pendingCash = totalCash;
+  state.stats.itemsSold += totalItems;
+  sfx.truck();
+  addFloat(state, 108, 480, `Shipping $${totalCash}!`, '#ffe35c');
+  return true;
+}
+
+export function sendPlane(state, order) {
+  if (state.status !== 'playing' || state.plane.status !== 'idle') return false;
+  const planeStats = getShopStats(state.upgrades, 'plane');
+  const allowed = state.level.allowedImports || [];
+  let totalCost = 0;
+  let totalCount = 0;
+  const validOrder = {};
+  for (const [itemId, count] of Object.entries(order)) {
+    const def = ITEMS[itemId];
+    if (!def || !def.buy || !allowed.includes(itemId) || count <= 0) continue;
+    const send = Math.min(count, planeStats.capacity - totalCount);
+    if (send <= 0) continue;
+    validOrder[itemId] = send;
+    totalCost += send * def.buy;
+    totalCount += send;
+  }
+  if (totalCount === 0) return false;
+  if (state.money < totalCost) {
+    sfx.error();
+    return false;
+  }
+  state.money -= totalCost;
+  state.plane.status = 'flying';
+  state.plane.duration = planeStats.tripTime;
+  state.plane.timer = planeStats.tripTime;
+  state.plane.order = validOrder;
+  sfx.plane();
+  addFloat(state, 895, 84, `Ordered -$${totalCost}`, '#80d8ff');
+  return true;
+}
+
+// --- MAIN SIMULATION TICK ---
+
+export function stepGame(state, rawDt) {
+  if (state.status !== 'playing' || state.paused) return state;
+  const dt = Math.min(0.08, Math.max(0, rawDt));
+  const m = PLAY_AREA.meadow;
+
+  state.elapsed += dt;
+  if (state.effects.shake > 0) state.effects.shake = Math.max(0, state.effects.shake - dt * 18);
+
+  // Auto-water well at Lv 4
+  if (state.autoWater) {
+    state.autoWaterCooldown -= dt;
+    if (state.autoWaterCooldown <= 0) {
+      state.autoWaterCooldown = 2.6;
+      let driest = -1;
+      let minVal = 40;
+      for (let i = 0; i < state.grass.length; i++) {
+        if (state.grass[i] < minVal) {
+          minVal = state.grass[i];
+          driest = i;
+        }
+      }
+      if (driest >= 0) {
+        const c = cellCenter(driest);
+        hydratePatch(state, c.x, c.y);
+        addRipple(state, c.x, c.y);
+        state.water = state.maxWater;
+      }
+    }
+  }
+
+  // Slowly decay grass (slight natural drying)
+  for (let i = 0; i < state.grass.length; i++) {
+    if (state.grass[i] > 0) {
+      state.grass[i] = Math.max(0, state.grass[i] - dt * 0.45);
+    }
+  }
+
+  // Update ground items (bounce + expiry)
+  for (let i = state.items.length - 1; i >= 0; i--) {
+    const it = state.items[i];
+    if (it.z > 0 || it.vy < 0) {
+      it.vy += 260 * dt;
+      it.z -= it.vy * dt;
+      if (it.z <= 0) {
+        it.z = 0;
+        it.vy = Math.abs(it.vy) > 40 ? -Math.abs(it.vy) * 0.35 : 0;
+      }
+    }
+    it.life -= dt;
+    if (it.life <= 0) {
+      state.items.splice(i, 1);
+    }
+  }
+
+  // Update factories
+  for (const f of Object.values(state.factories)) {
+    if (!f.processing) continue;
+    f.timer -= dt;
+    if (f.timer <= 0) {
+      f.processing = false;
+      f.timer = 0;
+      const fDef = FACTORIES[f.id];
+      for (let b = 0; b < f.batchCount; b++) {
+        const angle = (b / Math.max(1, f.batchCount)) * Math.PI * 2;
+        const scatter = f.batchCount > 1 ? 18 : 0;
+        spawnItem(
+          state,
+          fDef.output,
+          fDef.dropX + Math.cos(angle) * scatter,
+          fDef.dropY + Math.sin(angle) * scatter,
+          30
+        );
+      }
+      sfx.factoryDone();
+      addFloat(state, fDef.x, fDef.y - 26, `${f.batchCount}× Ready!`, '#b9f6ca');
+      f.batchCount = 0;
+    }
+  }
+
+  // Update truck (total round trip = truckStats.tripTime: 62% going, 38% returning)
+  if (state.truck.status !== 'idle') {
+    state.truck.timer -= dt;
+    if (state.truck.timer <= 0) {
+      if (state.truck.status === 'going') {
+        state.truck.status = 'returning';
+        state.truck.timer = state.truck.duration * 0.38;
+      } else {
+        const cash = state.truck.pendingCash;
+        state.money += cash;
+        state.stats.earned += cash;
+        state.truck.status = 'idle';
+        state.truck.pendingCash = 0;
+        state.truck.cargo = {};
+        sfx.cash();
+        addFloat(state, 108, 490, `+$${cash}!`, '#ffe35c');
+      }
+    }
+  }
+
+  // Update plane
+  if (state.plane.status === 'flying') {
+    state.plane.timer -= dt;
+    if (state.plane.timer <= 0) {
+      state.plane.status = 'idle';
+      let k = 0;
+      for (const [itemId, count] of Object.entries(state.plane.order)) {
+        for (let c = 0; c < count; c++) {
+          const px = 620 + (k % 4) * 32 - 36;
+          const py = 230 + Math.floor(k / 4) * 28;
+          spawnItem(state, itemId, px, py, 90, true);
+          state.stats.collected[itemId] = state.stats.collected[itemId] || 0;
+          k++;
+        }
+      }
+      state.plane.order = {};
+      sfx.collect();
+      addFloat(state, 640, 175, 'Cargo Delivered!', '#80d8ff');
+    }
+  }
+
+  // Spawn bears from schedule
+  for (const bt of state.bearTimers) {
+    if (state.elapsed >= bt.nextAt) {
+      bt.nextAt = state.elapsed + bt.interval * (0.9 + Math.random() * 0.25);
+      // Avoid overwhelming player with more than 2 simultaneous bears
+      if (state.bears.length < 2) {
+        const bx = m.x + 80 + Math.random() * (m.w - 160);
+        const by = m.y + 80 + Math.random() * (m.h - 160);
+        state.bears.push({
+          uid: uid('bear'),
+          type: bt.type,
+          x: bx,
+          y: by,
+          tx: bx,
+          ty: by,
+          dropZ: 240,
+          state: 'falling',
+          cageProgress: 0,
+          shakeTimer: 0,
+          actionCooldown: 1.5,
+          facing: Math.random() > 0.5 ? 1 : -1,
+        });
+        addFloat(state, bx, by - 40, `⚠ ${BEAR_TYPES[bt.type].name}!`, '#ff8a80');
+      }
+    }
+  }
+
+  // Update bears
+  for (const bear of state.bears) {
+    if (bear.shakeTimer > 0) bear.shakeTimer = Math.max(0, bear.shakeTimer - dt);
+    if (bear.state === 'falling') {
+      bear.dropZ -= 180 * dt;
+      if (bear.dropZ <= 0) {
+        bear.dropZ = 0;
+        bear.state = 'roaming';
+        state.effects.shake = 7;
+        sfx.bearDrop();
+        // Squash grass on landing
+        const li = cellIndexAt(bear.x, bear.y);
+        if (li >= 0) state.grass[li] = Math.max(0, state.grass[li] - 60);
+      }
+      continue;
+    }
+
+    const bDef = BEAR_TYPES[bear.type];
+    bear.actionCooldown -= dt;
+
+    // Move toward closest producer animal or wander
+    const producers = state.animals.filter((a) => ANIMALS[a.type].role === 'producer');
+    let targetAnimal = null;
+    if (producers.length > 0) {
+      let bestDist = Infinity;
+      for (const a of producers) {
+        const d = Math.hypot(a.x - bear.x, a.y - bear.y);
+        if (d < bestDist) {
+          bestDist = d;
+          targetAnimal = a;
+        }
+      }
+      if (targetAnimal && bestDist < 260) {
+        bear.tx = targetAnimal.x;
+        bear.ty = targetAnimal.y;
+      }
+    }
+
+    const dx = bear.tx - bear.x;
+    const dy = bear.ty - bear.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > 10) {
+      bear.x += (dx / dist) * bDef.speed * dt;
+      bear.y += (dy / dist) * bDef.speed * dt;
+      bear.facing = dx >= 0 ? 1 : -1;
+    } else {
+      bear.tx = m.x + 50 + Math.random() * (m.w - 100);
+      bear.ty = m.y + 50 + Math.random() * (m.h - 100);
+    }
+
+    // Clamp to meadow
+    bear.x = Math.max(m.x + 28, Math.min(m.x + m.w - 28, bear.x));
+    bear.y = Math.max(m.y + 28, Math.min(m.y + m.h - 28, bear.y));
+
+    // Stomp grass slowly
+    const gi = cellIndexAt(bear.x, bear.y);
+    if (gi >= 0 && state.grass[gi] > 0) {
+      state.grass[gi] = Math.max(0, state.grass[gi] - dt * 16);
+    }
+
+    // Bump nearby animals
+    if (bear.actionCooldown <= 0 && targetAnimal && Math.hypot(targetAnimal.x - bear.x, targetAnimal.y - bear.y) < 38) {
+      bear.actionCooldown = 3.2;
+      targetAnimal.stunTimer = 1.6;
+      targetAnimal.bumpCount += 1;
+      const pushAng = Math.atan2(targetAnimal.y - bear.y, targetAnimal.x - bear.x);
+      targetAnimal.x = Math.max(m.x + 28, Math.min(m.x + m.w - 28, targetAnimal.x + Math.cos(pushAng) * 65));
+      targetAnimal.y = Math.max(m.y + 28, Math.min(m.y + m.h - 28, targetAnimal.y + Math.sin(pushAng) * 65));
+      state.effects.shake = 4;
+      addFloat(state, targetAnimal.x, targetAnimal.y - 26, 'Shooed!', '#ff8a80');
+      if (targetAnimal.bumpCount >= 3) {
+        state.animals = state.animals.filter((a) => a.uid !== targetAnimal.uid);
+        state.stats.lostAnimals += 1;
+        addFloat(state, targetAnimal.x, targetAnimal.y - 44, `${ANIMALS[targetAnimal.type].name} fled!`, '#ff5252');
+      }
+    }
+  }
+
+  // Update animals
+  for (let i = state.animals.length - 1; i >= 0; i--) {
+    const a = state.animals[i];
+    const def = ANIMALS[a.type];
+    if (a.stunTimer > 0) {
+      a.stunTimer = Math.max(0, a.stunTimer - dt);
+      continue;
+    }
+
+    // Cat AI: collect nearest ground item
+    if (def.role === 'helper') {
+      const used = getWarehouseUsed(state.warehouse);
+      const valid = state.items.filter((it) => used + ITEMS[it.itemId].size <= state.warehouseCap);
+      if (valid.length > 0) {
+        let nearest = valid[0];
+        let bestD = Math.hypot(nearest.x - a.x, nearest.y - a.y);
+        for (const it of valid) {
+          const d = Math.hypot(it.x - a.x, it.y - a.y);
+          if (d < bestD) {
+            bestD = d;
+            nearest = it;
+          }
+        }
+        a.tx = nearest.x;
+        a.ty = nearest.y;
+        if (bestD < 26) {
+          collectItem(state, nearest.uid, true);
+        }
+      } else {
+        a.wanderTimer -= dt;
+        if (a.wanderTimer <= 0) {
+          a.wanderTimer = 2 + Math.random() * 2;
+          a.tx = m.x + 42 + Math.random() * (m.w - 84);
+          a.ty = m.y + 42 + Math.random() * (m.h - 84);
+        }
+      }
+    } else if (def.role === 'guard') {
+      // Dog AI: chase and bark at bears to help cage them!
+      a.barkCooldown = Math.max(0, a.barkCooldown - dt);
+      const activeBears = state.bears.filter((b) => b.state === 'roaming');
+      if (activeBears.length > 0) {
+        const target = activeBears[0];
+        a.tx = target.x;
+        a.ty = target.y;
+        if (Math.hypot(target.x - a.x, target.y - a.y) < 42 && a.barkCooldown <= 0) {
+          a.barkCooldown = 1.15;
+          clickBear(state, target.uid, 1.1);
+          addFloat(state, a.x, a.y - 26, 'Woof!', '#ffe082');
+        }
+      } else {
+        a.wanderTimer -= dt;
+        if (a.wanderTimer <= 0) {
+          a.wanderTimer = 2 + Math.random() * 2;
+          a.tx = m.x + 42 + Math.random() * (m.w - 84);
+          a.ty = m.y + 42 + Math.random() * (m.h - 84);
+        }
+      }
+    } else {
+      // Producer animal AI
+      a.hunger = Math.max(0, a.hunger - def.hungerRate * dt);
+      if (a.hunger <= 0) {
+        addFloat(state, a.x, a.y - 22, `${def.name} left hungry`, '#ff8a80');
+        state.stats.lostAnimals += 1;
+        state.animals.splice(i, 1);
+        continue;
+      }
+
+      if (a.eatTimer > 0) {
+        a.eatTimer -= dt;
+        continue;
+      }
+
+      if (a.hunger < 68) {
+        // Find nearest lush grass cell
+        let bestIdx = -1;
+        let bestScore = Infinity;
+        for (let gi = 0; gi < state.grass.length; gi++) {
+          if (state.grass[gi] < 16) continue;
+          const c = cellCenter(gi);
+          const d = Math.hypot(c.x - a.x, c.y - a.y);
+          if (d < bestScore) {
+            bestScore = d;
+            bestIdx = gi;
+          }
+        }
+        if (bestIdx >= 0) {
+          const c = cellCenter(bestIdx);
+          a.tx = c.x;
+          a.ty = c.y;
+          if (bestScore < 22) {
+            state.grass[bestIdx] = Math.max(0, state.grass[bestIdx] - 32);
+            a.hunger = Math.min(100, a.hunger + 46);
+            a.eatTimer = 0.65;
+            addFloat(state, a.x, a.y - 22, 'Yum!', '#c5e1a5');
+          }
+        } else {
+          // Wander restlessly when grass is dry instead of freezing
+          a.wanderTimer -= dt;
+          if (a.wanderTimer <= 0) {
+            a.wanderTimer = 1.4 + Math.random() * 1.4;
+            a.tx = m.x + 36 + Math.random() * (m.w - 72);
+            a.ty = m.y + 36 + Math.random() * (m.h - 72);
+          }
+        }
+      } else {
+        a.wanderTimer -= dt;
+        if (a.wanderTimer <= 0) {
+          a.wanderTimer = 1.6 + Math.random() * 2.2;
+          a.tx = m.x + 36 + Math.random() * (m.w - 72);
+          a.ty = m.y + 36 + Math.random() * (m.h - 72);
+        }
+      }
+
+      // Produce goods while well-fed
+      if (a.hunger > 12) {
+        a.produceTimer -= dt;
+        if (a.produceTimer <= 0) {
+          a.produceTimer = def.produceInterval * (0.88 + Math.random() * 0.24);
+          spawnItem(state, def.product, a.x, a.y + 8, 26);
+          sfx.pop(a.type);
+        }
+      }
+    }
+
+    // Move toward target
+    const dx = a.tx - a.x;
+    const dy = a.ty - a.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > 6) {
+      const spd = def.speed * (a.hunger < 30 ? 1.25 : 1);
+      a.x += (dx / dist) * spd * dt;
+      a.y += (dy / dist) * spd * dt;
+      if (Math.abs(dx) > 2) a.facing = dx >= 0 ? 1 : -1;
+    }
+    a.x = Math.max(m.x + 24, Math.min(m.x + m.w - 24, a.x));
+    a.y = Math.max(m.y + 24, Math.min(m.y + m.h - 24, a.y));
+  }
+
+  // Update visual effects
+  for (let i = state.effects.floats.length - 1; i >= 0; i--) {
+    state.effects.floats[i].life -= dt;
+    if (state.effects.floats[i].life <= 0) state.effects.floats.splice(i, 1);
+  }
+  for (let i = state.effects.ripples.length - 1; i >= 0; i--) {
+    state.effects.ripples[i].life -= dt;
+    if (state.effects.ripples[i].life <= 0) state.effects.ripples.splice(i, 1);
+  }
+
+  // Check Win Condition (Campaign levels only)
+  if (!state.level.isEndless && state.level.goals.length > 0) {
+    const allDone = state.level.goals.every((g) => getGoalProgress(state, g).done);
+    if (allDone) {
+      state.status = 'won';
+      state.medal =
+        state.elapsed <= state.level.goldTime
+          ? 'gold'
+          : state.elapsed <= state.level.silverTime
+          ? 'silver'
+          : 'bronze';
+      sfx.win();
+      return state;
+    }
+  }
+
+  // Check Soft-Lock / Lose Condition
+  const hasProducers = state.animals.some((a) => ANIMALS[a.type].role === 'producer');
+  const hasPendingCash = state.truck.status !== 'idle' && state.truck.pendingCash > 0;
+  let assetValue = state.money;
+  for (const [id, cnt] of Object.entries(state.warehouse)) {
+    assetValue += (ITEMS[id]?.sell || 0) * cnt;
+  }
+  for (const it of state.items) {
+    assetValue += ITEMS[it.itemId]?.sell || 0;
+  }
+  for (const b of state.bears) {
+    assetValue += BEAR_TYPES[b.type]?.sell || 0;
+  }
+  const producerCosts = (state.level.allowedAnimals || ['chicken'])
+    .filter((t) => ANIMALS[t]?.role === 'producer')
+    .map((t) => ANIMALS[t].cost);
+  const cheapest = producerCosts.length > 0 ? Math.min(...producerCosts) : Infinity;
+  if (!hasProducers && !hasPendingCash && assetValue < cheapest) {
+    state.status = 'lost';
+    sfx.lose();
+  }
+
+  return state;
+}
