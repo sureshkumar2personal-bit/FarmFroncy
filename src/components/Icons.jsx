@@ -196,47 +196,32 @@ export function ItemIcon({ id, size = 28 }) {
   }
 }
 
+const ANIMAL_IMAGES = {
+  chicken: '/assets/animals/chicken.png',
+  pig: '/assets/animals/pig.png',
+};
+
 export function AnimalSprite({ type, size = 48, hungry = false }) {
   const s = size;
-  if (type === 'chicken') {
+  if (ANIMAL_IMAGES[type]) {
     return (
-      <svg width={s} height={s} viewBox="0 0 56 56">
-        <ellipse cx="28" cy="46" rx="14" ry="5" fill="rgba(0,0,0,0.18)" />
-        {/* Legs */}
-        <path d="M23 40v6M33 40v6" stroke="#e68a00" strokeWidth="3" strokeLinecap="round" />
-        {/* Body */}
-        <ellipse cx="28" cy="31" rx="16" ry="13" fill="#fffdf5" stroke="#6b4a26" strokeWidth="2.6" />
-        {/* Wing */}
-        <path d="M17 30c3 8 12 8 15 2" fill="#f3e2c2" stroke="#9e7a48" strokeWidth="2" strokeLinecap="round" />
-        {/* Comb */}
-        <path d="M26 15c0-4 3-5 5-2 2-3 5-2 5 2" fill="#e53935" stroke="#7a1614" strokeWidth="1.8" />
-        {/* Beak */}
-        <path d="M40 26l8 3-8 4z" fill="#ffb300" stroke="#8a5600" strokeWidth="1.8" strokeLinejoin="round" />
-        {/* Eye */}
-        <circle cx="36" cy="25" r="2.6" fill={hungry ? '#b71c1c' : '#261a10'} />
-        <circle cx="36.8" cy="24.2" r="0.9" fill="#fff" />
-      </svg>
-    );
-  }
-  if (type === 'pig') {
-    return (
-      <svg width={s} height={s} viewBox="0 0 60 60">
-        <ellipse cx="30" cy="49" rx="18" ry="6" fill="rgba(0,0,0,0.2)" />
-        {/* Legs */}
-        <rect x="18" y="40" width="6" height="8" rx="2" fill="#f48fb1" stroke="#7d3b52" strokeWidth="2" />
-        <rect x="36" y="40" width="6" height="8" rx="2" fill="#f48fb1" stroke="#7d3b52" strokeWidth="2" />
-        {/* Body */}
-        <ellipse cx="30" cy="31" rx="20" ry="15" fill="#ffb6c9" stroke="#7d3b52" strokeWidth="2.8" />
-        {/* Ears */}
-        <path d="M18 18l-5-8 9 3zM36 16l6-7 2 9z" fill="#f48fb1" stroke="#7d3b52" strokeWidth="2.2" strokeLinejoin="round" />
-        {/* Snout */}
-        <ellipse cx="47" cy="32" rx="7" ry="5.5" fill="#ff8fb1" stroke="#7d3b52" strokeWidth="2.2" />
-        <circle cx="45" cy="32" r="1.4" fill="#6b283f" />
-        <circle cx="49" cy="32" r="1.4" fill="#6b283f" />
-        {/* Eye */}
-        <circle cx="38" cy="25" r="2.8" fill={hungry ? '#b71c1c' : '#261a10'} />
-        <circle cx="39" cy="24" r="1" fill="#fff" />
-      </svg>
+      <img
+        src={ANIMAL_IMAGES[type]}
+        alt={type}
+        width={s}
+        height={s}
+        draggable={false}
+        style={{
+          width: s,
+          height: s,
+          objectFit: 'contain',
+          display: 'block',
+          pointerEvents: 'none',
+          filter: hungry
+            ? 'drop-shadow(0 0 4px rgba(211, 47, 47, 0.9)) drop-shadow(0 2px 2px rgba(0, 0, 0, 0.25))'
+            : 'drop-shadow(0 2px 2px rgba(0, 0, 0, 0.25))',
+        }}
+      />
     );
   }
   if (type === 'cow') {
