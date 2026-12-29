@@ -16,7 +16,14 @@ import {
   PlaneSprite,
   WellSprite,
   WarehouseSprite,
+  FACTORY_RIGS,
 } from './Icons.jsx';
+
+const MILL_CHIMNEY = {
+  powderPlant: { left: 32, top: 4 },
+  bakery: { left: 29, top: -2 },
+  confectionery: { left: 26, top: 4 },
+};
 
 export default function GameBoard({
   state,
@@ -58,36 +65,53 @@ export default function GameBoard({
 
   const m = PLAY_AREA.meadow;
   const warehouseUsed = getWarehouseUsed(state.warehouse);
-  const warehousePct = Math.min(100, (warehouseUsed / state.warehouseCap) * 100);
-  const waterPct = Math.min(100, (state.water / state.maxWater) * 100);
+  const warehousePct = state.warehouseCap > 0
+    ? Math.min(100, Math.max(0, (warehouseUsed / state.warehouseCap) * 100))
+    : 0;
+  const wellFillProgress =
+    state.wellRefilling && state.wellRefillDuration > 0
+      ? Math.min(1, Math.max(0, 1 - state.wellRefillTimer / state.wellRefillDuration))
+      : 0;
+  const displayedWater = state.wellRefilling
+    ? state.wellStartWater + (state.maxWater - state.wellStartWater) * wellFillProgress
+    : state.water;
+  const waterPct = state.maxWater > 0
+    ? Math.min(100, Math.max(0, (displayedWater / state.maxWater) * 100))
+    : 0;
+  const wellIsEmpty = state.water <= 0 && !state.wellRefilling;
   const doShake = !state.paused && state.effects.shake > 0;
   const shakeX = doShake ? (Math.random() - 0.5) * state.effects.shake * 2 : 0;
   const shakeY = doShake ? (Math.random() - 0.5) * state.effects.shake * 2 : 0;
 
-  // Truck position & label
+  // Truck position & facing direction (nose-left when driving out, nose-right when returning)
   let truckX = 88;
   let truckOpacity = 1;
+  let truckFacing = 1;
   if (state.truck.status === 'going') {
     const goDur = state.truck.duration * 0.62;
-    const p = Math.min(1, 1 - state.truck.timer / goDur);
+    const p = goDur > 0 ? Math.min(1, 1 - state.truck.timer / goDur) : 1;
     truckX = 88 - p * 120;
     truckOpacity = Math.max(0.2, 1 - p * 0.8);
+    truckFacing = -1;
   } else if (state.truck.status === 'returning') {
     const retDur = state.truck.duration * 0.38;
-    const p = Math.min(1, 1 - state.truck.timer / retDur);
+    const p = retDur > 0 ? Math.min(1, 1 - state.truck.timer / retDur) : 1;
     truckX = -32 + p * 120;
     truckOpacity = Math.min(1, 0.3 + p * 0.7);
+    truckFacing = 1;
   }
 
-  // Plane position (flies cleanly above the meadow skyline; ignores clicks while airborne)
+  // Plane position & facing direction (nose-left flying west, nose-right returning east)
   let planeX = 910;
   let planeY = 58;
   let planeScale = 0.96;
+  let planeFacing = -1;
   if (state.plane.status === 'flying') {
-    const p = 1 - state.plane.timer / state.plane.duration;
+    const p = state.plane.duration > 0 ? Math.min(1, Math.max(0, 1 - state.plane.timer / state.plane.duration)) : 1;
     planeX = 920 - Math.sin(p * Math.PI) * 560;
     planeY = 38 + Math.sin(p * Math.PI * 2) * 8;
     planeScale = 1.04;
+    planeFacing = p < 0.5 ? -1 : 1;
   }
 
   return (
@@ -100,70 +124,27 @@ export default function GameBoard({
         }}
       >
         <div
-          className="stage-inner"
+          className={`stage-inner ${state.paused ? 'stage-paused' : ''}`}
           style={{
             transform: `scale(${scale})`,
           }}
         >
-          {/* Sunlit yard background SVG */}
-          <svg
-            viewBox="0 0 1000 600"
-            style={{ position: 'absolute', inset: 0, width: 1000, height: 600, pointerEvents: 'none' }}
-          >
-            <defs>
-              <linearGradient id="yardGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#8ed358" />
-                <stop offset="100%" stopColor="#66ab33" />
-              </linearGradient>
-              <linearGradient id="dirtGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#cfa066" />
-                <stop offset="100%" stopColor="#b07c46" />
-              </linearGradient>
-            </defs>
-            <rect x="0" y="0" width="1000" height="600" fill="url(#yardGrad)" />
-            <rect x="12" y="18" width="976" height="564" rx="44" fill="#a8d868" opacity="0.55" />
-            {/* Left market road (clears Fan Factory at x=248) */}
-            <path d="M0 510 L158 510 Q176 510 176 540 L176 600 L0 600 Z" fill="#c9a573" opacity="0.88" />
-            <path d="M0 536 L146 536" stroke="#f0d9b5" strokeWidth="4" strokeDasharray="16 12" opacity="0.7" />
-            {/* Right airstrip patch */}
-            <rect x="836" y="22" width="150" height="84" rx="18" fill="#89c4f4" opacity="0.48" />
-            <path d="M852 60 L970 60" stroke="#fff" strokeWidth="3" strokeDasharray="12 10" opacity="0.8" />
+          {/* Illustrated Farm Frenzy 2-style Scalloped Meadow Background */}
+          <img
+            src="/assets/environment/meadow-bg.jpg"
+            alt=""
+            draggable={false}
+            style={{
+              position: 'absolute',
+              inset: 0,
+              width: 1000,
+              height: 600,
+              objectFit: 'cover',
+              pointerEvents: 'none',
+            }}
+          />
 
-            {/* Playable dirt meadow */}
-            <rect
-              x={m.x}
-              y={m.y}
-              width={m.w}
-              height={m.h}
-              rx="22"
-              fill="url(#dirtGrad)"
-              stroke="#7d5324"
-              strokeWidth="6"
-            />
-            <rect
-              x={m.x - 4}
-              y={m.y - 4}
-              width={m.w + 8}
-              height={m.h + 8}
-              rx="24"
-              fill="none"
-              stroke="#f5dfb3"
-              strokeWidth="3"
-              strokeDasharray="24 14"
-              opacity="0.6"
-            />
-            {/* Corner bushes & flowers */}
-            <circle cx="156" cy="112" r="18" fill="#4f9928" />
-            <circle cx="170" cy="104" r="14" fill="#68ba36" />
-            <circle cx="844" cy="112" r="18" fill="#4f9928" />
-            <circle cx="832" cy="104" r="14" fill="#68ba36" />
-            <circle cx="156" cy="488" r="15" fill="#4f9928" />
-            <circle cx="844" cy="488" r="15" fill="#4f9928" />
-            <circle cx="164" cy="110" r="3" fill="#fff59d" />
-            <circle cx="838" cy="108" r="3" fill="#ffab91" />
-          </svg>
-
-          {/* Interactive Grass Grid */}
+          {/* Interactive Grass Grid (painted lush blade tufts + daisies matching 12-31-24 reference!) */}
           <div
             onClick={handleMeadowClick}
             style={{
@@ -175,38 +156,82 @@ export default function GameBoard({
               display: 'grid',
               gridTemplateColumns: `repeat(${PLAY_AREA.grassCols}, 1fr)`,
               gridTemplateRows: `repeat(${PLAY_AREA.grassRows}, 1fr)`,
-              cursor: state.water > 0 ? 'pointer' : 'not-allowed',
-              borderRadius: '18px',
-              overflow: 'hidden',
+              cursor: state.wellRefilling ? 'wait' : 'pointer',
+              borderRadius: '40px',
+              overflow: 'visible',
               zIndex: 4,
             }}
           >
             {state.grass.map((val, idx) => {
-              const op = Math.min(1, val / 75);
-              const sc = 0.55 + (val / 100) * 0.45;
+              const op = Math.min(1, val / 48);
+              const sc = 0.42 + (Math.min(100, val) / 100) * 0.64;
+              const flip = idx % 2 === 1 ? -1 : 1;
+              const showFlower = val >= 65 && (idx % 7 === 1 || idx % 11 === 4);
               return (
                 <div
                   key={idx}
                   style={{
                     position: 'relative',
                     display: 'flex',
-                    alignItems: 'center',
+                    alignItems: 'flex-end',
                     justifyContent: 'center',
-                    border: '1px solid rgba(110, 74, 32, 0.12)',
+                    overflow: 'visible',
                   }}
                 >
                   {val > 4 && (
                     <div
                       style={{
-                        width: '94%',
-                        height: '92%',
-                        borderRadius: '44%',
-                        background: 'radial-gradient(ellipse at center, #7be340 0%, #48a322 72%, rgba(72,163,34,0) 100%)',
+                        position: 'relative',
+                        width: '124%',
+                        height: '126%',
                         opacity: op,
-                        transform: `scale(${sc})`,
-                        transition: 'opacity 0.25s ease, transform 0.25s ease',
+                        transform: `translateY(10%) scale(${sc}) scaleX(${flip})`,
+                        transformOrigin: 'center bottom',
+                        transition: 'opacity 0.28s ease, transform 0.32s ease',
+                        pointerEvents: 'none',
+                        display: 'flex',
+                        alignItems: 'flex-end',
+                        justifyContent: 'center',
                       }}
-                    />
+                    >
+                      <img
+                        src="/assets/environment/grass-tuft.png"
+                        alt=""
+                        draggable={false}
+                        style={{
+                          width: '100%',
+                          height: '100%',
+                          objectFit: 'contain',
+                          objectPosition: 'center bottom',
+                          display: 'block',
+                          transformOrigin: 'center bottom',
+                          animation: val > 28
+                            ? `grassSway ${2.6 + (idx % 5) * 0.35}s ease-in-out ${(idx % 7) * 0.18}s infinite`
+                            : 'none',
+                        }}
+                      />
+                      {showFlower && (
+                        <svg
+                          width="13"
+                          height="13"
+                          viewBox="0 0 16 16"
+                          style={{
+                            position: 'absolute',
+                            bottom: '32%',
+                            left: idx % 3 === 0 ? '30%' : '56%',
+                            pointerEvents: 'none',
+                            filter: 'drop-shadow(0 1px 1px rgba(0,0,0,0.28))',
+                          }}
+                        >
+                          <circle cx="8" cy="3.5" r="2.6" fill="#ffffff" />
+                          <circle cx="12" cy="6.8" r="2.6" fill="#f8fafc" />
+                          <circle cx="10.5" cy="11.5" r="2.6" fill="#ffffff" />
+                          <circle cx="5.5" cy="11.5" r="2.6" fill="#f1f5f9" />
+                          <circle cx="4" cy="6.8" r="2.6" fill="#ffffff" />
+                          <circle cx="8" cy="8" r="2.6" fill="#ffca28" />
+                        </svg>
+                      )}
+                    </div>
                   )}
                 </div>
               );
@@ -222,97 +247,293 @@ export default function GameBoard({
             />
           ))}
 
-          {/* Well (Top Center) */}
+          {/* Running Dust Puffs & Eating Grass Crumbs */}
+          {(state.effects.puffs || []).map((pf) => (
+            <div
+              key={pf.id}
+              className="dust-puff"
+              style={{
+                left: pf.x,
+                top: pf.y,
+                width: pf.size,
+                height: pf.size,
+                background: pf.color,
+              }}
+            />
+          ))}
+
+          {/* Well (Top Center Cove — matches 12-23-17 wooden log well + animated pump & blue segmented meter!) */}
           <div
-            onClick={onRefillWell}
-            title={
-              state.autoWater
-                ? 'Auto-Well (Lv 4)'
-                : `Click to refill well ($${state.refillCost})`
-            }
             style={{
               position: 'absolute',
               left: 500,
-              top: 62,
+              top: 146,
               transform: 'translate(-50%, -50%)',
               zIndex: 25,
-              cursor: 'pointer',
               display: 'flex',
-              flexDirection: 'column',
               alignItems: 'center',
+              gap: 6,
             }}
           >
-            <WellSprite size={68} />
-            <div
+            <button
+              className="mill-static-btn"
+              onClick={onRefillWell}
+              title={
+                state.autoWater
+                  ? 'Auto-Well (Lv 4)'
+                  : state.wellRefilling
+                  ? 'Refilling well...'
+                  : `Well ${state.water}/${state.maxWater} — Click to refill ($${state.refillCost})`
+              }
               style={{
-                width: 82,
-                background: 'rgba(30,18,8,0.86)',
-                borderRadius: 99,
-                padding: '2px 5px',
-                marginTop: -6,
-                border: '1.5px solid #90caf9',
+                position: 'relative',
+                background: 'transparent',
+                border: 'none',
+                padding: 0,
+                cursor: 'pointer',
               }}
             >
-              <div className="ring-bar" style={{ height: 6 }}>
+              {/* Bouncing red downward arrow when well is empty (12-23-17 reference) */}
+              {wellIsEmpty && (
                 <div
-                  className="ring-fill"
+                  className="well-empty-arrow"
+                  aria-hidden="true"
                   style={{
-                    width: `${waterPct}%`,
-                    background: waterPct > 25 ? 'linear-gradient(90deg,#29b6f6,#80d8ff)' : '#ff5252',
+                    position: 'absolute',
+                    left: '50%',
+                    top: -22,
+                    zIndex: 8,
+                    pointerEvents: 'none',
+                    filter: 'drop-shadow(0 2px 2px rgba(0,0,0,0.35))',
+                  }}
+                >
+                  <svg width="24" height="24" viewBox="0 0 24 24">
+                    <path
+                      d="M9 2h6v10h4l-7 10L5 12h4z"
+                      fill="#ff3b2f"
+                      stroke="#5c110b"
+                      strokeWidth="1.8"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                </div>
+              )}
+
+              <div
+                className={state.wellRefilling ? 'well-refilling' : undefined}
+                style={{ transformOrigin: 'center bottom' }}
+              >
+                <WellSprite size={84} />
+              </div>
+            </button>
+
+            {/* Vertical segmented blue water thermometer (stays still while well pumps!) */}
+            <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+              {/* Gold coin + refill cost badge above meter when empty (12-23-17 reference) */}
+              {wellIsEmpty && (
+                <div
+                  style={{
+                    position: 'absolute',
+                    top: -21,
+                    left: '50%',
+                    transform: 'translateX(-50%)',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 3,
+                    background: 'rgba(38, 22, 9, 0.72)',
+                    border: '1.5px solid #ffd54f',
+                    borderRadius: 99,
+                    padding: '1px 6px 1px 3px',
+                    whiteSpace: 'nowrap',
+                    pointerEvents: 'none',
+                    zIndex: 8,
+                    boxShadow: '0 2px 3px rgba(0,0,0,0.35)',
+                  }}
+                >
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      width: 11,
+                      height: 11,
+                      borderRadius: '50%',
+                      background: 'radial-gradient(circle at 35% 35%, #fff9c4 0%, #ffca28 60%, #c88600 100%)',
+                      border: '1px solid #5c3800',
+                      display: 'inline-block',
+                    }}
+                  />
+                  <span style={{ fontSize: 10, fontWeight: 900, color: '#fff8de', lineHeight: 1 }}>
+                    {state.refillCost}
+                  </span>
+                </div>
+              )}
+
+              <div
+                style={{
+                  position: 'relative',
+                  width: 9,
+                  height: 62,
+                  borderRadius: 2,
+                  background: 'linear-gradient(90deg, #e5e7eb 0%, #ffffff 55%, #d1d5db 100%)',
+                  border: '1.5px solid #3f2814',
+                  boxShadow: '0 2px 3px rgba(0,0,0,0.3)',
+                  overflow: 'hidden',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'flex-end',
+                  pointerEvents: 'none',
+                }}
+              >
+                <div
+                  style={{
+                    width: '100%',
+                    height: `${waterPct}%`,
+                    background: state.wellRefilling || waterPct > 25
+                      ? 'linear-gradient(90deg, #1565c0 0%, #42a5f5 55%, #1e88e5 100%)'
+                      : 'linear-gradient(90deg, #c62828 0%, #ef5350 55%, #b71c1c 100%)',
+                    transition: state.wellRefilling ? 'height 0.06s linear' : 'height 0.12s linear',
                   }}
                 />
-              </div>
-              <div style={{ fontSize: 9.5, fontWeight: 800, color: '#e1f5fe', textAlign: 'center', lineHeight: 1.2 }}>
-                {state.autoWater
-                  ? 'AUTO'
-                  : `${state.water}/${state.maxWater}${state.water < state.maxWater ? ` ($${state.refillCost})` : ''}`}
+                {/* Segment tick lines */}
+                <div
+                  style={{
+                    position: 'absolute',
+                    inset: 0,
+                    background: 'repeating-linear-gradient(to bottom, transparent 0px, transparent 14px, rgba(63,40,20,0.38) 14px, rgba(63,40,20,0.38) 15px)',
+                    pointerEvents: 'none',
+                  }}
+                />
               </div>
             </div>
           </div>
 
-          {/* Warehouse (Bottom Center) */}
-          <div
-            onClick={onOpenWarehouse}
-            title="Warehouse — Click to view stock & send truck"
-            style={{
-              position: 'absolute',
-              left: 525,
-              top: 540,
-              transform: 'translate(-50%, -50%)',
-              zIndex: 25,
-              cursor: 'pointer',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-            }}
-          >
-            <WarehouseSprite size={78} />
-            <div
-              style={{
-                width: 96,
-                background: 'rgba(30,18,8,0.88)',
-                borderRadius: 99,
-                padding: '2px 6px',
-                marginTop: -6,
-                border: warehousePct >= 90 ? '1.5px solid #ff5252' : '1.5px solid #ffd54f',
-              }}
-            >
-              <div className="ring-bar" style={{ height: 6 }}>
-                <div
-                  className="ring-fill"
-                  style={{
-                    width: `${warehousePct}%`,
-                    background: warehousePct >= 90 ? '#ff5252' : 'linear-gradient(90deg,#ffd54f,#ffb300)',
-                  }}
-                />
-              </div>
-              <div style={{ fontSize: 9.5, fontWeight: 800, color: '#fff6dc', textAlign: 'center', lineHeight: 1.2 }}>
-                STORE {warehouseUsed}/{state.warehouseCap}
-              </div>
-            </div>
-          </div>
+          {/* Warehouse / Open Store Shed (Bottom Center — matches 12-31-24 rustic log-roof shed stacking real items!) */}
+          {(() => {
+            const stackedItems = [];
+            for (const [itemId, count] of Object.entries(state.warehouse)) {
+              if (!ITEMS[itemId] || count <= 0) continue;
+              for (let c = 0; c < count; c++) stackedItems.push(itemId);
+            }
+            const visibleItems = stackedItems.slice(0, 18);
+            const extraCount = Math.max(0, stackedItems.length - visibleItems.length);
+            const slotCount = Math.max(1, Math.min(12, state.warehouseCap));
+            return (
+              <div
+                onClick={onOpenWarehouse}
+                title={`Store ${warehouseUsed}/${state.warehouseCap} — Click to view stock & send truck`}
+                style={{
+                  position: 'absolute',
+                  left: 500,
+                  top: 536,
+                  transform: 'translate(-50%, -50%)',
+                  zIndex: 25,
+                  cursor: 'pointer',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                }}
+              >
+                <div style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <WarehouseSprite size={144} />
 
-          {/* Truck (Bottom Left) */}
+                  {/* Stacked stored goods resting directly on the open wooden plank floor */}
+                  <div
+                    style={{
+                      position: 'absolute',
+                      left: '16%',
+                      right: '16%',
+                      bottom: '13%',
+                      height: '49%',
+                      display: 'flex',
+                      flexDirection: 'column-reverse',
+                      flexWrap: 'wrap',
+                      alignContent: 'flex-start',
+                      gap: 1.5,
+                      overflow: 'hidden',
+                      pointerEvents: 'none',
+                    }}
+                  >
+                    {visibleItems.map((itemId, i) => (
+                      <div
+                        key={`${itemId}_${i}`}
+                        style={{
+                          width: 15,
+                          height: 15,
+                          borderRadius: 3,
+                          background: 'linear-gradient(180deg, rgba(255,252,240,0.96) 0%, rgba(232,216,184,0.96) 100%)',
+                          border: '1px solid #6b4c28',
+                          boxShadow: '0 1px 1px rgba(0,0,0,0.3)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          flexShrink: 0,
+                        }}
+                      >
+                        <ItemIcon id={itemId} size={12} />
+                      </div>
+                    ))}
+                  </div>
+
+                  {extraCount > 0 && (
+                    <div
+                      style={{
+                        position: 'absolute',
+                        top: '39%',
+                        right: '13%',
+                        background: 'rgba(38,22,9,0.85)',
+                        color: '#ffe35c',
+                        fontSize: 8.5,
+                        fontWeight: 900,
+                        padding: '0 4px',
+                        borderRadius: 99,
+                        border: '1px solid #ffd54f',
+                        pointerEvents: 'none',
+                      }}
+                    >
+                      +{extraCount}
+                    </div>
+                  )}
+                </div>
+
+                {/* Clean segmented horizontal slot bar directly beneath the wooden deck (12-31-24 reference) */}
+                <div
+                  style={{
+                    position: 'relative',
+                    width: 88,
+                    height: 8,
+                    marginTop: -4,
+                    borderRadius: 3,
+                    background: 'linear-gradient(180deg, #f3f4f6 0%, #e5e7eb 60%, #d1d5db 100%)',
+                    border: '1.5px solid #4a2e14',
+                    boxShadow: '0 1px 2px rgba(0,0,0,0.32)',
+                    overflow: 'hidden',
+                    pointerEvents: 'none',
+                  }}
+                >
+                  <div
+                    style={{
+                      height: '100%',
+                      width: `${warehousePct}%`,
+                      background:
+                        warehousePct >= 90
+                          ? 'linear-gradient(180deg, #ef5350 0%, #c62828 100%)'
+                          : 'linear-gradient(180deg, #63c5ff 0%, #1e88e5 100%)',
+                      transition: 'width 0.14s linear',
+                    }}
+                  />
+                  <div
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      background: `repeating-linear-gradient(to right, transparent 0px, transparent calc(${100 / slotCount}% - 1px), rgba(74,46,20,0.45) calc(${100 / slotCount}% - 1px), rgba(74,46,20,0.45) ${100 / slotCount}%)`,
+                      pointerEvents: 'none',
+                    }}
+                  />
+                </div>
+              </div>
+            );
+          })()}
+
+          {/* Truck (Bottom Left — faces nose-left heading out, nose-right returning) */}
           <div
             onClick={state.truck.status === 'idle' ? onOpenTruck : onOpenWarehouse}
             title={
@@ -323,7 +544,7 @@ export default function GameBoard({
             style={{
               position: 'absolute',
               left: truckX,
-              top: 540,
+              top: 546,
               transform: 'translate(-50%, -50%)',
               opacity: truckOpacity,
               transition: 'left 0.12s linear',
@@ -334,7 +555,11 @@ export default function GameBoard({
               alignItems: 'center',
             }}
           >
-            <TruckSprite size={74} />
+            <TruckSprite
+              size={82}
+              facing={truckFacing}
+              driving={state.truck.status !== 'idle'}
+            />
             <div
               style={{
                 background:
@@ -380,7 +605,11 @@ export default function GameBoard({
                 transition: 'left 0.12s linear, top 0.12s linear',
               }}
             >
-              <PlaneSprite size={70} />
+              <PlaneSprite
+                size={82}
+                facing={planeFacing}
+                flying={state.plane.status === 'flying'}
+              />
               <div
                 style={{
                   background: state.plane.status === 'idle' ? '#1565c0' : '#ef6c00',
@@ -409,13 +638,15 @@ export default function GameBoard({
             if (!allowed && f.level === 0) return null;
 
             const missingInputs = fDef.inputs.filter((inp) => (state.warehouse[inp] || 0) <= 0);
+            const totalLoad = (f.processing ? 1 : 0) + (f.queue || 0);
+            const canAddMore = f.level > 0 && missingInputs.length === 0 && totalLoad < f.level;
             const canTrigger = f.level > 0 && !f.processing && missingInputs.length === 0;
-            const maxReadyBatch = canTrigger
-              ? Math.min(f.level, ...fDef.inputs.map((i) => state.warehouse[i] || 0))
-              : 0;
-            const progPct = f.processing ? ((f.duration - f.timer) / f.duration) * 100 : 0;
+            const progPct =
+              f.processing && f.duration > 0
+                ? Math.min(100, Math.max(0, ((f.duration - f.timer) / f.duration) * 100))
+                : 0;
             const upgCost = f.level >= 1 && f.level < 3 ? fDef.upgradeCosts[f.level] : null;
-            const nextMult = f.level === 1 ? '2× batch & 1.35× speed' : '3× batch & 1.75× speed';
+            const nextMult = f.level === 1 ? '2 queue slots & 1.35× speed' : '3 queue slots & 1.75× speed';
 
             return (
               <div
@@ -434,83 +665,321 @@ export default function GameBoard({
                 {f.level === 0 ? (
                   <button
                     onClick={() => onClickFactory(fid)}
+                    title={`Build ${fDef.name} for $${fDef.buildCost}`}
                     style={{
-                      width: 118,
-                      minHeight: 74,
-                      borderRadius: 14,
-                      background: 'rgba(255, 248, 225, 0.78)',
-                      border: '2.5px dashed #6b411c',
+                      position: 'relative',
+                      background: 'transparent',
+                      border: 'none',
+                      padding: 0,
                       display: 'flex',
                       flexDirection: 'column',
                       alignItems: 'center',
-                      justifyContent: 'center',
-                      padding: '4px 6px',
-                      gap: 2,
-                      opacity: state.money >= fDef.buildCost ? 1 : 0.7,
+                      opacity: state.money >= fDef.buildCost ? 1 : 0.72,
                     }}
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                      {fDef.inputs.map((inp) => (
-                        <ItemIcon key={inp} id={inp} size={18} />
-                      ))}
-                      <span style={{ fontSize: 10, fontWeight: 900, color: '#6b411c' }}>→</span>
-                      <ItemIcon id={fDef.output} size={22} />
-                    </div>
-                    <div style={{ fontSize: 10.5, fontWeight: 900, color: '#42240c', lineHeight: 1.1 }}>
-                      {fDef.name}
-                    </div>
+                    {/* Classic golden-framed wooden signpost */}
                     <div
                       style={{
-                        fontSize: 10.5,
-                        fontWeight: 900,
-                        color: state.money >= fDef.buildCost ? '#fff' : '#ffd8d8',
-                        background: state.money >= fDef.buildCost ? '#2e7d32' : '#993322',
-                        borderRadius: 99,
-                        padding: '1px 7px',
+                        width: 56,
+                        height: 44,
+                        borderRadius: 8,
+                        background: 'linear-gradient(180deg, #fffdf4 0%, #f5e2ba 100%)',
+                        border: '3px solid #d49b27',
+                        boxShadow: '0 3px 6px rgba(0,0,0,0.3), inset 0 0 0 1.5px #fff',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        zIndex: 2,
                       }}
                     >
-                      Build ${fDef.buildCost}
+                      <ItemIcon id={fDef.output} size={30} />
+                    </div>
+                    {/* Wooden stake post */}
+                    <div
+                      style={{
+                        width: 8,
+                        height: 12,
+                        background: 'linear-gradient(90deg, #6b3e18 0%, #9c622b 55%, #5c3311 100%)',
+                        border: '1px solid #3f220b',
+                        marginTop: -2,
+                        zIndex: 1,
+                      }}
+                    />
+                    {/* Classic blue price pill */}
+                    <div
+                      style={{
+                        marginTop: -12,
+                        fontSize: 10.5,
+                        fontWeight: 900,
+                        color: '#fff',
+                        background: state.money >= fDef.buildCost
+                          ? 'linear-gradient(180deg, #4db8ff 0%, #1573cc 100%)'
+                          : 'linear-gradient(180deg, #9ca3af 0%, #4b5563 100%)',
+                        border: '2px solid #e6f4ff',
+                        borderRadius: 99,
+                        padding: '1px 10px',
+                        boxShadow: '0 2px 0 #0e3f73, 0 3px 5px rgba(0,0,0,0.32)',
+                        zIndex: 3,
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      ${fDef.buildCost}
                     </div>
                   </button>
+                ) : FACTORY_RIGS[fid] ? (
+                  (() => {
+                    const MillRig = FACTORY_RIGS[fid];
+                    const chim = MILL_CHIMNEY[fid] || { left: 32, top: 4 };
+                    return (
+                      <div
+                        style={{ position: 'relative', display: 'flex', alignItems: 'center' }}
+                      >
+                        {f.processing && (
+                          <>
+                            <div className="smoke-puff" style={{ left: chim.left, top: chim.top, zIndex: 45 }} />
+                            <div className="smoke-puff" style={{ left: chim.left + 4, top: chim.top - 4, animationDelay: '0.35s', zIndex: 45 }} />
+                            <div className="smoke-puff" style={{ left: chim.left - 3, top: chim.top - 2, animationDelay: '0.7s', zIndex: 45 }} />
+                          </>
+                        )}
+
+                        <button
+                          className="mill-static-btn"
+                          onClick={() => onClickFactory(fid)}
+                          title={`${fDef.name} (Lv ${f.level}) — ${f.processing ? `Processing ${totalLoad}/${f.level} (${f.timer.toFixed(1)}s)${canAddMore ? ' — Click to queue 1 more' : ''}` : missingInputs.length === 0 ? `Click to load ${fDef.inputs.map((i) => ITEMS[i].name).join(' + ')}` : `Need ${missingInputs.map((i) => ITEMS[i].name).join(' + ')}`}`}
+                          style={{
+                            position: 'relative',
+                            background: 'transparent',
+                            padding: 0,
+                            display: 'flex',
+                            alignItems: 'center',
+                            border: 'none',
+                            zIndex: 2,
+                          }}
+                        >
+                          <div
+                            className={
+                              f.processing
+                                ? 'factory-working'
+                                : f.popTimer > 0
+                                ? 'factory-pop'
+                                : undefined
+                            }
+                            style={{ transformOrigin: 'center bottom' }}
+                          >
+                            <MillRig size={108} processing={f.processing} canTrigger={canAddMore} />
+                          </div>
+                        </button>
+
+                        {/* Always-visible segmented vertical thermometer bar (matches 12-06-16 reference: lime-green bottom→top fill, empty white with subtle rust edge when idle) */}
+                        <div
+                          style={{
+                            position: 'relative',
+                            marginLeft: -2,
+                            height: 68,
+                            width: 9,
+                            borderRadius: 2,
+                            background: 'linear-gradient(90deg, #e5e7eb 0%, #ffffff 55%, #d1d5db 100%)',
+                            border: '1.5px solid #3f2814',
+                            boxShadow: f.processing
+                              ? '0 2px 3px rgba(0,0,0,0.32)'
+                              : 'inset 2px 0 0 rgba(185, 70, 32, 0.55), 0 2px 3px rgba(0,0,0,0.32)',
+                            overflow: 'hidden',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            justifyContent: 'flex-end',
+                            zIndex: 5,
+                            pointerEvents: 'none',
+                          }}
+                        >
+                          <div
+                            style={{
+                              width: '100%',
+                              height: f.processing ? `${progPct}%` : '0%',
+                              background: 'linear-gradient(90deg, #5d9f1b 0%, #a8e62e 50%, #73b61d 100%)',
+                              transition: f.processing ? 'height 0.08s linear' : 'none',
+                            }}
+                          />
+                          <div
+                            style={{
+                              position: 'absolute',
+                              inset: 0,
+                              background: 'repeating-linear-gradient(to bottom, transparent 0px, transparent 12px, rgba(63,40,20,0.4) 12px, rgba(63,40,20,0.4) 13px)',
+                              pointerEvents: 'none',
+                            }}
+                          />
+                        </div>
+
+                        {/* Small queue slots dots (only when Lv > 1 or actively queued) */}
+                        {(f.level > 1 || totalLoad > 0) && (
+                          <div
+                            style={{
+                              position: 'absolute',
+                              top: -12,
+                              left: 8,
+                              display: 'flex',
+                              gap: 3,
+                              zIndex: 6,
+                              pointerEvents: 'none',
+                            }}
+                          >
+                            {Array.from({ length: f.level }, (_, qi) => (
+                              <span
+                                key={qi}
+                                style={{
+                                  width: 8,
+                                  height: 8,
+                                  borderRadius: 99,
+                                  border: '1.5px solid #3f2814',
+                                  background: qi < totalLoad ? '#8bc34a' : 'rgba(255,255,255,0.75)',
+                                  boxShadow: '0 1px 2px rgba(0,0,0,0.3)',
+                                }}
+                              />
+                            ))}
+                          </div>
+                        )}
+
+                        {/* Classic rounded hammer upgrade pill at bottom-left (gray when locked, blue when affordable!) */}
+                        {upgCost !== null && (
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onUpgradeFactory(fid);
+                            }}
+                            title={`Upgrade ${fDef.name} to Lv ${f.level + 1} (${nextMult})`}
+                            style={{
+                              position: 'absolute',
+                              bottom: -2,
+                              left: -12,
+                              background: state.money >= upgCost
+                                ? 'linear-gradient(180deg, #5ec4ff 0%, #1976d2 100%)'
+                                : 'linear-gradient(180deg, #b5b0a6 0%, #868077 100%)',
+                              color: '#fff',
+                              fontSize: 10,
+                              fontWeight: 900,
+                              padding: '2px 9px',
+                              borderRadius: 99,
+                              border: state.money >= upgCost ? '1.5px solid #e6f4ff' : '1.5px solid #6b655c',
+                              boxShadow: '0 2px 3px rgba(0,0,0,0.32)',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 3,
+                              zIndex: 7,
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            <span>🔨</span>
+                            <span>{upgCost}</span>
+                            <span
+                              aria-hidden="true"
+                              style={{
+                                width: 9,
+                                height: 9,
+                                borderRadius: '50%',
+                                background: state.money >= upgCost
+                                  ? 'radial-gradient(circle at 35% 35%, #fff9c4 0%, #ffca28 60%, #d48b00 100%)'
+                                  : 'radial-gradient(circle at 35% 35%, #f5f5f5 0%, #d4d0c8 65%, #9e9991 100%)',
+                                border: '1px solid rgba(0,0,0,0.28)',
+                                display: 'inline-block',
+                              }}
+                            />
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })()
                 ) : (
-                  <div style={{ position: 'relative' }}>
+                  <div
+                    style={{ position: 'relative' }}
+                  >
+                    {/* Tiny brick chimney */}
+                    <div
+                      style={{
+                        position: 'absolute',
+                        top: -13,
+                        left: 16,
+                        width: 14,
+                        height: 15,
+                        borderRadius: '3px 3px 0 0',
+                        background: 'linear-gradient(180deg, #b45309 0%, #78350f 100%)',
+                        border: '2px solid #451a03',
+                        zIndex: 1,
+                        pointerEvents: 'none',
+                      }}
+                    />
                     {f.processing && (
                       <>
-                        <div className="smoke-puff" style={{ left: 16, top: -8, zIndex: 45 }} />
-                        <div className="smoke-puff" style={{ left: 34, top: -12, animationDelay: '0.45s', zIndex: 45 }} />
+                        <div className="smoke-puff" style={{ left: 14, top: -22, zIndex: 45 }} />
+                        <div className="smoke-puff" style={{ left: 18, top: -24, animationDelay: '0.35s', zIndex: 45 }} />
+                        <div className="smoke-puff" style={{ left: 12, top: -20, animationDelay: '0.7s', zIndex: 45 }} />
                       </>
                     )}
                     <button
                       onClick={() => onClickFactory(fid)}
+                      className={
+                        f.processing
+                          ? 'factory-working'
+                          : f.popTimer > 0
+                          ? 'factory-pop'
+                          : undefined
+                      }
                       style={{
+                        position: 'relative',
                         width: 118,
                         borderRadius: 14,
                         background: 'linear-gradient(180deg, #fffdf6 0%, #f3e0bb 100%)',
                         border: `3px solid ${canTrigger ? '#43a047' : f.processing ? '#f59e0b' : '#5e3616'}`,
                         boxShadow: canTrigger
                           ? '0 0 14px rgba(118, 255, 3, 0.85), 0 4px 0 #3f220b'
+                          : f.processing
+                          ? `0 0 16px ${fDef.color}88, 0 4px 0 #3f220b`
                           : '0 4px 0 #3f220b',
-                        padding: '5px 6px 5px',
+                        padding: '0 6px 5px',
+                        overflow: 'hidden',
                         display: 'flex',
                         flexDirection: 'column',
                         alignItems: 'center',
                         gap: 2,
-                        animation: canTrigger ? 'pulseRing 1.15s ease-in-out infinite' : 'none',
+                        animation: canTrigger ? 'pulseRing 1.15s ease-in-out infinite' : undefined,
+                        zIndex: 2,
                       }}
                     >
+                      {/* Color-coded Mill Roof Strip */}
+                      <div
+                        style={{
+                          width: 'calc(100% + 12px)',
+                          height: 11,
+                          background: `linear-gradient(180deg, ${fDef.color} 0%, ${fDef.color}cc 100%)`,
+                          borderBottom: '2px solid rgba(63, 34, 11, 0.45)',
+                          marginBottom: 2,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'flex-end',
+                          paddingRight: 8,
+                          gap: 3,
+                        }}
+                      >
+                        {f.processing && (
+                          <>
+                            <span className="mill-window" style={{ width: 6, height: 6 }} />
+                            <span className="mill-window" style={{ width: 6, height: 6, animationDelay: '0.25s' }} />
+                          </>
+                        )}
+                      </div>
+
                       {/* Level Badge */}
                       <span
                         style={{
                           position: 'absolute',
-                          top: -9,
-                          left: -6,
+                          top: 1,
+                          left: 3,
                           background: '#4e2d16',
                           color: '#ffe35c',
-                          fontSize: 9.5,
+                          fontSize: 8.5,
                           fontWeight: 900,
-                          padding: '1px 6px',
+                          padding: '0 5px',
                           borderRadius: 99,
-                          border: '1.5px solid #ffd54f',
+                          border: '1px solid #ffd54f',
+                          lineHeight: 1.25,
                         }}
                       >
                         Lv{f.level}
@@ -556,11 +1025,11 @@ export default function GameBoard({
                           <div className="ring-bar" style={{ height: 7 }}>
                             <div
                               className="ring-fill"
-                              style={{ width: `${progPct}%`, background: 'linear-gradient(90deg,#ffca28,#66bb6a)' }}
+                              style={{ width: `${progPct}%`, background: 'linear-gradient(90deg,#a8e62e,#5d9f1b)' }}
                             />
                           </div>
                           <div style={{ fontSize: 8.5, fontWeight: 800, color: '#8a4f06', textAlign: 'center' }}>
-                            {f.batchCount}× · {f.timer.toFixed(1)}s
+                            {totalLoad}/{f.level} · {f.timer.toFixed(1)}s{canAddMore ? ' (+1)' : ''}
                           </div>
                         </div>
                       ) : (
@@ -573,11 +1042,42 @@ export default function GameBoard({
                           }}
                         >
                           {canTrigger
-                            ? `MAKE ×${maxReadyBatch}`
+                            ? 'MAKE 1'
                             : `Need ${ITEMS[missingInputs[0]].name}`}
                         </div>
                       )}
                     </button>
+
+                    {/* Vertical side progress meter (classic Farm Frenzy style) */}
+                    {f.processing && (
+                      <div
+                        style={{
+                          position: 'absolute',
+                          right: -11,
+                          top: 8,
+                          bottom: 6,
+                          width: 7,
+                          borderRadius: 99,
+                          background: 'rgba(38, 22, 9, 0.72)',
+                          border: '1px solid rgba(255,255,255,0.65)',
+                          overflow: 'hidden',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          justifyContent: 'flex-end',
+                          zIndex: 5,
+                          pointerEvents: 'none',
+                        }}
+                      >
+                        <div
+                          style={{
+                            width: '100%',
+                            height: `${progPct}%`,
+                            background: 'linear-gradient(180deg, #aeea00 0%, #43a047 100%)',
+                            transition: 'height 0.08s linear',
+                          }}
+                        />
+                      </div>
+                    )}
 
                     {/* Larger Upgrade Pill with clear tooltip */}
                     {upgCost !== null && (
@@ -599,6 +1099,7 @@ export default function GameBoard({
                           borderRadius: 99,
                           border: '1.5px solid #fff',
                           boxShadow: '0 2px 4px rgba(0,0,0,0.28)',
+                          zIndex: 6,
                         }}
                       >
                         ↑${upgCost}
@@ -649,6 +1150,28 @@ export default function GameBoard({
             const def = ANIMALS[a.type];
             const hungry = def.role === 'producer' && a.hunger < 38;
             const zBand = 8 + Math.min(6, Math.max(0, Math.floor(((a.y - m.y) / m.h) * 6)));
+            const phase = a.walkPhase || 0;
+            const animState = a.stunTimer > 0 ? 'stun' : (a.animState || 'walk');
+            const isMoving = animState === 'walk' || animState === 'run';
+            const hopAmp = animState === 'run' ? 9 : animState === 'walk' ? 5 : 0;
+            const hopY = isMoving ? Math.abs(Math.sin(phase)) * hopAmp : 0;
+            const strideTilt = isMoving
+              ? Math.sin(phase) * (animState === 'run' ? 6.5 : 4) + (animState === 'run' ? 4 : 0)
+              : 0;
+            // Squash on landing (sin near 0), stretch slightly at apex (sin near 1)
+            const bounceNorm = hopAmp > 0 ? hopY / hopAmp : 0;
+            const sx = isMoving ? 1 + (0.5 - bounceNorm) * (animState === 'run' ? 0.14 : 0.08) : 1;
+            const sy = isMoving ? 1 - (0.5 - bounceNorm) * (animState === 'run' ? 0.14 : 0.08) : 1;
+            const shadowScale = Math.max(0.68, 1 - hopY / 26);
+            const shadowOpacity = Math.max(0.16, 0.34 - hopY / 45);
+            const innerAnim =
+              a.producePopTimer > 0
+                ? 'animalProducePop 0.42s ease-out'
+                : animState === 'eat'
+                ? 'animalEatPeck 0.46s ease-in-out infinite'
+                : animState === 'idle'
+                ? 'animalIdleBreathe 2.1s ease-in-out infinite'
+                : 'none';
             return (
               <div
                 key={a.uid}
@@ -675,19 +1198,57 @@ export default function GameBoard({
                       padding: '0 5px',
                       marginBottom: -4,
                       border: '1px solid #fff',
+                      zIndex: 3,
                     }}
                   >
                     !
                   </div>
                 )}
-                {/* Outer div flips facing; inner div runs waddle rotate so transforms never clobber! */}
-                <div style={{ transform: `scaleX(${a.facing})`, opacity: a.stunTimer > 0 ? 0.65 : 1 }}>
-                  <div style={{ animation: a.stunTimer > 0 ? 'none' : 'waddle 0.55s ease-in-out infinite' }}>
-                    <AnimalSprite type={a.type} size={def.size} hungry={hungry} />
+                <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                  {/* Dynamic grounded contact shadow that shrinks when the animal hops up */}
+                  <div
+                    style={{
+                      position: 'absolute',
+                      bottom: 2,
+                      left: '50%',
+                      width: def.size * 0.72,
+                      height: Math.max(8, def.size * 0.2),
+                      borderRadius: '50%',
+                      background: 'rgba(28, 18, 6, 0.7)',
+                      opacity: shadowOpacity,
+                      transform: `translateX(-50%) scale(${shadowScale})`,
+                      pointerEvents: 'none',
+                    }}
+                  />
+                  {/* Outer div flips facing; rigged animals animate their own legs/head/tail, others use stride hop */}
+                  <div style={{ transform: `scaleX(${a.facing})`, opacity: a.stunTimer > 0 ? 0.65 : 1 }}>
+                    {a.type === 'chicken' || a.type === 'pig' || a.type === 'cow' ? (
+                      <AnimalSprite
+                        type={a.type}
+                        size={def.size}
+                        hungry={hungry}
+                        animState={animState}
+                        walkPhase={phase}
+                        producePop={a.producePopTimer > 0}
+                      />
+                    ) : (
+                      <div
+                        style={{
+                          transform: isMoving
+                            ? `translateY(${-hopY.toFixed(1)}px) rotate(${strideTilt.toFixed(1)}deg) scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`
+                            : 'none',
+                          transformOrigin: 'center bottom',
+                        }}
+                      >
+                        <div style={{ animation: innerAnim, transformOrigin: 'center bottom' }}>
+                          <AnimalSprite type={a.type} size={def.size} hungry={hungry} />
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
                 {def.role === 'producer' && (
-                  <div className="ring-bar" style={{ width: 32, height: 4, marginTop: -5 }}>
+                  <div className="ring-bar" style={{ width: 32, height: 4, marginTop: -2, zIndex: 2 }}>
                     <div
                       className="ring-fill"
                       style={{

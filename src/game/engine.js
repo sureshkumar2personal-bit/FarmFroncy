@@ -55,6 +55,8 @@ export function createInitialGameState(level, upgrades) {
       timer: 0,
       duration: FACTORIES[fid].processTime,
       batchCount: 0,
+      queue: 0,
+      popTimer: 0,
     };
   }
 
@@ -76,6 +78,10 @@ export function createInitialGameState(level, upgrades) {
     refillCost: wellStats.refillCost,
     autoWater: wellStats.autoWater,
     autoWaterCooldown: 2.0,
+    wellRefilling: false,
+    wellRefillTimer: 0,
+    wellRefillDuration: 2.4,
+    wellStartWater: wellStats.maxWater,
     warehouse: {},
     warehouseCap: getShopStats(upgrades, 'warehouse').capacity,
     grass,
@@ -89,6 +95,7 @@ export function createInitialGameState(level, upgrades) {
       timer: 0,
       duration: getShopStats(upgrades, 'truck').tripTime,
       cargo: {},
+      animalCargo: {},
       pendingCash: 0,
     },
     plane: {
@@ -107,6 +114,7 @@ export function createInitialGameState(level, upgrades) {
     effects: {
       floats: [],
       ripples: [],
+      puffs: [],
       shake: 0,
     },
     medal: null,
@@ -133,6 +141,10 @@ function spawnAnimalObj(type, meadow) {
     stunTimer: 0,
     bumpCount: 0,
     barkCooldown: 0,
+    animState: 'idle', // 'idle' | 'walk' | 'run' | 'eat' | 'stun'
+    walkPhase: Math.random() * Math.PI * 2,
+    producePopTimer: 0,
+    stepDustTimer: 0,
   };
 }
 
@@ -153,6 +165,18 @@ function addRipple(state, x, y) {
     x,
     y,
     life: 0.55,
+  });
+}
+
+function addPuff(state, x, y, color = 'rgba(218, 192, 148, 0.85)', size = 8) {
+  if (state.effects.puffs.length > 36) return;
+  state.effects.puffs.push({
+    id: uid('pf'),
+    x,
+    y,
+    color,
+    size,
+    life: 0.45,
   });
 }
 
@@ -244,14 +268,18 @@ export function waterGround(state, x, y) {
   if (state.status !== 'playing' || state.paused) return;
   const idx = cellIndexAt(x, y);
   if (idx < 0) return;
+  if (state.wellRefilling) {
+    addFloat(state, 500, 108, 'Refilling...', '#80d8ff');
+    return;
+  }
   if (state.water <= 0) {
     if (state.refillCost === 0 || state.money >= state.refillCost) {
       refillWell(state);
     } else {
       sfx.error();
-      addFloat(state, 500, 92, 'No water!', '#ff8a80');
-      return;
+      addFloat(state, 500, 108, 'No water!', '#ff8a80');
     }
+    return;
   }
   const watered = hydratePatch(state, x, y);
   if (!watered) return;
@@ -262,16 +290,20 @@ export function waterGround(state, x, y) {
 
 export function refillWell(state) {
   if (state.status !== 'playing' || state.paused) return;
+  if (state.wellRefilling) return;
   if (state.water >= state.maxWater) return;
   if (state.money < state.refillCost) {
     sfx.error();
-    addFloat(state, 500, 92, `Need $${state.refillCost}`, '#ff8a80');
+    addFloat(state, 500, 108, `Need $${state.refillCost}`, '#ff8a80');
     return;
   }
   state.money -= state.refillCost;
-  state.water = state.maxWater;
+  state.wellRefilling = true;
+  state.wellRefillDuration = 2.4;
+  state.wellRefillTimer = 2.4;
+  state.wellStartWater = state.water;
   sfx.wellRefill();
-  addFloat(state, 500, 74, state.refillCost > 0 ? `-$${state.refillCost} Refilled!` : 'Refilled!', '#80d8ff');
+  addFloat(state, 500, 108, state.refillCost > 0 ? `-$${state.refillCost} Refilling...` : 'Refilling...', '#80d8ff');
 }
 
 export function buyAnimal(state, type) {
@@ -356,13 +388,15 @@ export function buildOrTriggerFactory(state, fid) {
     return;
   }
 
-  if (f.processing) {
-    addFloat(state, fDef.x, fDef.y - 24, 'Working...', '#ffe082');
+  // Classic Farm Frenzy 2 sequential queueing: click to load 1 input set at a time up to f.level capacity!
+  const speedMult = f.level === 1 ? 1 : f.level === 2 ? 1.35 : 1.75;
+  const maxQueue = f.level;
+  const currentLoad = (f.processing ? 1 : 0) + (f.queue || 0);
+  if (currentLoad >= maxQueue) {
+    addFloat(state, fDef.x, fDef.y - 24, `Full (${currentLoad}/${maxQueue})`, '#ffe082');
     return;
   }
 
-  // Determine how many sets of inputs we have (up to factory level = batch size)
-  const maxBatch = f.level;
   let available = Infinity;
   for (const inp of fDef.inputs) {
     available = Math.min(available, state.warehouse[inp] || 0);
@@ -377,19 +411,23 @@ export function buildOrTriggerFactory(state, fid) {
     return;
   }
 
-  const batch = Math.min(maxBatch, available);
   for (const inp of fDef.inputs) {
-    state.warehouse[inp] -= batch;
+    state.warehouse[inp] -= 1;
     if (state.warehouse[inp] <= 0) delete state.warehouse[inp];
   }
 
-  const speedMult = f.level === 1 ? 1 : f.level === 2 ? 1.35 : 1.75;
-  f.processing = true;
-  f.duration = fDef.processTime / speedMult;
-  f.timer = f.duration;
-  f.batchCount = batch;
-  sfx.factoryStart();
-  addFloat(state, fDef.x, fDef.y - 24, `Making ${batch}× ${ITEMS[fDef.output].name}`, '#fff59d');
+  if (!f.processing) {
+    f.processing = true;
+    f.duration = fDef.processTime / speedMult;
+    f.timer = f.duration;
+    f.batchCount = 1;
+    sfx.factoryStart();
+    addFloat(state, fDef.x, fDef.y - 24, `Making ${ITEMS[fDef.output].name}`, '#fff59d');
+  } else {
+    f.queue = (f.queue || 0) + 1;
+    sfx.click();
+    addFloat(state, fDef.x, fDef.y - 24, `Queued (${currentLoad + 1}/${maxQueue})`, '#c5e1a5');
+  }
 }
 
 export function upgradeFactory(state, fid) {
@@ -409,14 +447,29 @@ export function upgradeFactory(state, fid) {
   addFloat(state, fDef.x, fDef.y - 30, `${fDef.name} Lv ${f.level}!`, '#80d8ff');
 }
 
-export function sendTruck(state, cargo) {
+export function getAnimalSellPrice(type) {
+  const def = ANIMALS[type];
+  if (!def || !def.cost) return 0;
+  return Math.round(def.cost * 0.5);
+}
+
+export function getAnimalCargoSize(type) {
+  if (type === 'cow') return 4;
+  if (type === 'ostrich') return 3;
+  if (type === 'pig') return 2;
+  return 1;
+}
+
+export function sendTruck(state, cargo = {}, animalCargo = {}) {
   if (state.status !== 'playing' || state.truck.status !== 'idle') return false;
   const truckStats = getShopStats(state.upgrades, 'truck');
   let totalCash = 0;
   let totalItems = 0;
   let totalSize = 0;
   const actualCargo = {};
-  for (const [itemId, count] of Object.entries(cargo)) {
+  const actualAnimals = {};
+
+  for (const [itemId, count] of Object.entries(cargo || {})) {
     const def = ITEMS[itemId];
     if (!def || count <= 0) continue;
     const have = state.warehouse[itemId] || 0;
@@ -430,11 +483,32 @@ export function sendTruck(state, cargo) {
     totalItems += send;
     totalSize += send * def.size;
   }
+
+  for (const [type, count] of Object.entries(animalCargo || {})) {
+    const sellPrice = getAnimalSellPrice(type);
+    const sz = getAnimalCargoSize(type);
+    if (!ANIMALS[type] || sellPrice <= 0 || count <= 0) continue;
+    const matchingIndices = [];
+    for (let i = state.animals.length - 1; i >= 0; i--) {
+      if (state.animals[i].type === type) matchingIndices.push(i);
+    }
+    const maxByCap = Math.floor((truckStats.capacity - totalSize) / sz);
+    const send = Math.min(matchingIndices.length, count, maxByCap);
+    if (send <= 0) continue;
+    const removeSet = new Set(matchingIndices.slice(0, send));
+    state.animals = state.animals.filter((_, idx) => !removeSet.has(idx));
+    actualAnimals[type] = send;
+    totalCash += send * sellPrice;
+    totalItems += send;
+    totalSize += send * sz;
+  }
+
   if (totalItems === 0) return false;
   state.truck.status = 'going';
   state.truck.duration = truckStats.tripTime;
   state.truck.timer = truckStats.tripTime * 0.62;
   state.truck.cargo = actualCargo;
+  state.truck.animalCargo = actualAnimals;
   state.truck.pendingCash = totalCash;
   state.stats.itemsSold += totalItems;
   sfx.truck();
@@ -483,8 +557,20 @@ export function stepGame(state, rawDt) {
   state.elapsed += dt;
   if (state.effects.shake > 0) state.effects.shake = Math.max(0, state.effects.shake - dt * 18);
 
+  // Well refill pump animation timer (smooth bottom→top bar fill matching 12-23-17 reference)
+  if (state.wellRefilling) {
+    state.wellRefillTimer -= dt;
+    if (state.wellRefillTimer <= 0) {
+      state.wellRefilling = false;
+      state.wellRefillTimer = 0;
+      state.water = state.maxWater;
+      sfx.splash();
+      addFloat(state, 500, 108, 'Well Full!', '#80d8ff');
+    }
+  }
+
   // Auto-water well at Lv 4
-  if (state.autoWater) {
+  if (state.autoWater && !state.wellRefilling) {
     state.autoWaterCooldown -= dt;
     if (state.autoWaterCooldown <= 0) {
       state.autoWaterCooldown = 2.6;
@@ -529,28 +615,34 @@ export function stepGame(state, rawDt) {
     }
   }
 
-  // Update factories
+  // Update factories (sequential Farm Frenzy 2 queue: drop 1 item, then auto-start next queued item!)
   for (const f of Object.values(state.factories)) {
+    if (f.popTimer > 0) f.popTimer = Math.max(0, f.popTimer - dt);
     if (!f.processing) continue;
     f.timer -= dt;
     if (f.timer <= 0) {
-      f.processing = false;
-      f.timer = 0;
+      f.popTimer = 0.46;
       const fDef = FACTORIES[f.id];
-      for (let b = 0; b < f.batchCount; b++) {
-        const angle = (b / Math.max(1, f.batchCount)) * Math.PI * 2;
-        const scatter = f.batchCount > 1 ? 18 : 0;
-        spawnItem(
-          state,
-          fDef.output,
-          fDef.dropX + Math.cos(angle) * scatter,
-          fDef.dropY + Math.sin(angle) * scatter,
-          30
-        );
+      const outCount = Math.max(1, f.batchCount || 1);
+      for (let b = 0; b < outCount; b++) {
+        const jitterX = (Math.random() - 0.5) * 20;
+        const jitterY = (Math.random() - 0.5) * 16;
+        spawnItem(state, fDef.output, fDef.dropX + jitterX, fDef.dropY + jitterY, 30);
       }
       sfx.factoryDone();
-      addFloat(state, fDef.x, fDef.y - 26, `${f.batchCount}× Ready!`, '#b9f6ca');
-      f.batchCount = 0;
+      addFloat(state, fDef.x, fDef.y - 26, `+${outCount} ${ITEMS[fDef.output].name}!`, '#b9f6ca');
+
+      if ((f.queue || 0) > 0) {
+        const speedMult = f.level === 1 ? 1 : f.level === 2 ? 1.35 : 1.75;
+        f.queue -= 1;
+        f.duration = fDef.processTime / speedMult;
+        f.timer = f.duration;
+        f.batchCount = 1;
+      } else {
+        f.processing = false;
+        f.timer = 0;
+        f.batchCount = 0;
+      }
     }
   }
 
@@ -568,6 +660,7 @@ export function stepGame(state, rawDt) {
         state.truck.status = 'idle';
         state.truck.pendingCash = 0;
         state.truck.cargo = {};
+        state.truck.animalCargo = {};
         sfx.cash();
         addFloat(state, 108, 490, `+$${cash}!`, '#ffe35c');
       }
@@ -704,10 +797,15 @@ export function stepGame(state, rawDt) {
   for (let i = state.animals.length - 1; i >= 0; i--) {
     const a = state.animals[i];
     const def = ANIMALS[a.type];
+    if (a.producePopTimer > 0) a.producePopTimer = Math.max(0, a.producePopTimer - dt);
+    if (a.stepDustTimer > 0) a.stepDustTimer = Math.max(0, a.stepDustTimer - dt);
     if (a.stunTimer > 0) {
       a.stunTimer = Math.max(0, a.stunTimer - dt);
+      a.animState = 'stun';
       continue;
     }
+
+    let isRunning = false;
 
     // Cat AI: collect nearest ground item
     if (def.role === 'helper') {
@@ -725,6 +823,7 @@ export function stepGame(state, rawDt) {
         }
         a.tx = nearest.x;
         a.ty = nearest.y;
+        isRunning = true;
         if (bestD < 26) {
           collectItem(state, nearest.uid, true);
         }
@@ -744,6 +843,7 @@ export function stepGame(state, rawDt) {
         const target = activeBears[0];
         a.tx = target.x;
         a.ty = target.y;
+        isRunning = true;
         if (Math.hypot(target.x - a.x, target.y - a.y) < 42 && a.barkCooldown <= 0) {
           a.barkCooldown = 1.15;
           clickBear(state, target.uid, 1.1);
@@ -769,10 +869,22 @@ export function stepGame(state, rawDt) {
 
       if (a.eatTimer > 0) {
         a.eatTimer -= dt;
+        a.animState = 'eat';
+        if (a.stepDustTimer <= 0) {
+          a.stepDustTimer = 0.22;
+          addPuff(
+            state,
+            a.x + a.facing * 12 + (Math.random() - 0.5) * 10,
+            a.y + 10,
+            'rgba(124, 212, 62, 0.9)',
+            6
+          );
+        }
         continue;
       }
 
       if (a.hunger < 68) {
+        isRunning = a.hunger < 48;
         // Find nearest lush grass cell
         let bestIdx = -1;
         let bestScore = Infinity;
@@ -792,8 +904,10 @@ export function stepGame(state, rawDt) {
           if (bestScore < 22) {
             state.grass[bestIdx] = Math.max(0, state.grass[bestIdx] - 32);
             a.hunger = Math.min(100, a.hunger + 46);
-            a.eatTimer = 0.65;
+            a.eatTimer = 0.85;
+            a.animState = 'eat';
             addFloat(state, a.x, a.y - 22, 'Yum!', '#c5e1a5');
+            continue;
           }
         } else {
           // Wander restlessly when grass is dry instead of freezing
@@ -818,21 +932,37 @@ export function stepGame(state, rawDt) {
         a.produceTimer -= dt;
         if (a.produceTimer <= 0) {
           a.produceTimer = def.produceInterval * (0.88 + Math.random() * 0.24);
+          a.producePopTimer = 0.42;
           spawnItem(state, def.product, a.x, a.y + 8, 26);
           sfx.pop(a.type);
         }
       }
     }
 
-    // Move toward target
+    // Move toward target with realistic walking / running stride phases
     const dx = a.tx - a.x;
     const dy = a.ty - a.y;
     const dist = Math.hypot(dx, dy);
     if (dist > 6) {
-      const spd = def.speed * (a.hunger < 30 ? 1.25 : 1);
+      const spdMult = isRunning ? (a.hunger < 30 ? 1.45 : 1.2) : 1;
+      const spd = def.speed * spdMult;
       a.x += (dx / dist) * spd * dt;
       a.y += (dy / dist) * spd * dt;
       if (Math.abs(dx) > 2) a.facing = dx >= 0 ? 1 : -1;
+      a.animState = isRunning ? 'run' : 'walk';
+      a.walkPhase += dt * (isRunning ? 16.5 : 10.2) * (0.85 + Math.min(0.45, spd / 120));
+      if (isRunning && a.stepDustTimer <= 0) {
+        a.stepDustTimer = 0.16;
+        addPuff(
+          state,
+          a.x - a.facing * 12 + (Math.random() - 0.5) * 8,
+          a.y + def.size * 0.32,
+          'rgba(232, 208, 168, 0.85)',
+          7
+        );
+      }
+    } else {
+      a.animState = 'idle';
     }
     a.x = Math.max(m.x + 24, Math.min(m.x + m.w - 24, a.x));
     a.y = Math.max(m.y + 24, Math.min(m.y + m.h - 24, a.y));
@@ -846,6 +976,10 @@ export function stepGame(state, rawDt) {
   for (let i = state.effects.ripples.length - 1; i >= 0; i--) {
     state.effects.ripples[i].life -= dt;
     if (state.effects.ripples[i].life <= 0) state.effects.ripples.splice(i, 1);
+  }
+  for (let i = state.effects.puffs.length - 1; i >= 0; i--) {
+    state.effects.puffs[i].life -= dt;
+    if (state.effects.puffs[i].life <= 0) state.effects.puffs.splice(i, 1);
   }
 
   // Check Win Condition (Campaign levels only)

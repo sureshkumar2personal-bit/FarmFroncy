@@ -1,4 +1,10 @@
 import React from 'react';
+import { ChickenRig } from './ChickenRig.jsx';
+import { PigRig } from './PigRig.jsx';
+import { CowRig } from './CowRig.jsx';
+import { PowderPlantRig } from './PowderPlantRig.jsx';
+import { BakeryRig } from './BakeryRig.jsx';
+import { ConfectioneryRig } from './ConfectioneryRig.jsx';
 
 // Charming, original custom SVG artwork for all animals, bears, products, and props.
 
@@ -196,13 +202,41 @@ export function ItemIcon({ id, size = 28 }) {
   }
 }
 
-const ANIMAL_IMAGES = {
-  chicken: '/assets/animals/chicken.png',
-  pig: '/assets/animals/pig.png',
+const ANIMAL_RIGS = {
+  chicken: ChickenRig,
+  pig: PigRig,
+  cow: CowRig,
 };
 
-export function AnimalSprite({ type, size = 48, hungry = false }) {
+export const FACTORY_RIGS = {
+  powderPlant: PowderPlantRig,
+  bakery: BakeryRig,
+  confectionery: ConfectioneryRig,
+};
+
+const ANIMAL_IMAGES = {};
+
+export function AnimalSprite({
+  type,
+  size = 48,
+  hungry = false,
+  animState = 'idle',
+  walkPhase = 0,
+  producePop = false,
+}) {
   const s = size;
+  const Rig = ANIMAL_RIGS[type];
+  if (Rig) {
+    return (
+      <Rig
+        size={s}
+        hungry={hungry}
+        animState={animState}
+        walkPhase={walkPhase}
+        producePop={producePop}
+      />
+    );
+  }
   if (ANIMAL_IMAGES[type]) {
     return (
       <img
@@ -351,61 +385,123 @@ export function BearSprite({ type, size = 56, inIcon = false }) {
   );
 }
 
-export function TruckSprite({ size = 70 }) {
+export function TruckSprite({ size = 82, facing = 1, driving = false }) {
+  const height = Math.round(size * 0.68);
   return (
-    <svg width={size} height={size * 0.65} viewBox="0 0 90 58">
-      <rect x="6" y="14" width="48" height="28" rx="4" fill="#d32f2f" stroke="#5d1414" strokeWidth="3" />
-      <rect x="10" y="18" width="40" height="12" rx="2" fill="#ffca28" opacity="0.9" />
-      <path d="M54 20h18l11 12v10H54z" fill="#ef5350" stroke="#5d1414" strokeWidth="3" strokeLinejoin="round" />
-      <path d="M59 24h10l7 8H59z" fill="#b3e5fc" stroke="#2c5364" strokeWidth="2" />
-      <circle cx="22" cy="44" r="9" fill="#37474f" stroke="#1c2529" strokeWidth="3" />
-      <circle cx="22" cy="44" r="4" fill="#cfd8dc" />
-      <circle cx="68" cy="44" r="9" fill="#37474f" stroke="#1c2529" strokeWidth="3" />
-      <circle cx="68" cy="44" r="4" fill="#cfd8dc" />
-    </svg>
+    <div
+      style={{
+        width: size,
+        height,
+        transform: `scaleX(${facing})`,
+        transformOrigin: 'center bottom',
+        pointerEvents: 'none',
+      }}
+    >
+      <img
+        src="/assets/environment/truck.png"
+        alt="Market Truck"
+        width={size}
+        height={height}
+        draggable={false}
+        style={{
+          width: size,
+          height,
+          objectFit: 'contain',
+          display: 'block',
+          filter: 'drop-shadow(0 4px 4px rgba(0, 0, 0, 0.34))',
+          animation: driving ? 'truckDrive 0.28s ease-in-out infinite' : 'none',
+          transformOrigin: 'center bottom',
+        }}
+      />
+    </div>
   );
 }
 
-export function PlaneSprite({ size = 72 }) {
+export function PlaneSprite({ size = 82, facing = 1, flying = false }) {
+  const height = Math.round(size * 0.6);
   return (
-    <svg width={size} height={size * 0.62} viewBox="0 0 96 60">
-      <path d="M8 28h56c12 0 22 4 22 7s-10 7-22 7H20L8 34z" fill="#42a5f5" stroke="#0d47a1" strokeWidth="3" strokeLinejoin="round" />
-      <path d="M12 28l-6-14h10l10 14z" fill="#ef5350" stroke="#7a1614" strokeWidth="2.5" strokeLinejoin="round" />
-      <path d="M36 28l-10-16h14l14 16z" fill="#ffd54f" stroke="#8a5a00" strokeWidth="2.5" strokeLinejoin="round" />
-      <path d="M40 38l-6 14h14l10-14z" fill="#ffca28" stroke="#8a5a00" strokeWidth="2.5" strokeLinejoin="round" />
-      <circle cx="66" cy="34" r="3" fill="#e1f5fe" />
-      <circle cx="56" cy="34" r="3" fill="#e1f5fe" />
-      <path d="M88 24v22" stroke="#263238" strokeWidth="4" strokeLinecap="round" />
-    </svg>
+    <div
+      style={{
+        position: 'relative',
+        width: size,
+        height,
+        transform: `scaleX(${facing})`,
+        transformOrigin: 'center center',
+        pointerEvents: 'none',
+      }}
+    >
+      <img
+        src="/assets/environment/plane.png"
+        alt="Cargo Plane"
+        width={size}
+        height={height}
+        draggable={false}
+        style={{
+          width: size,
+          height,
+          objectFit: 'contain',
+          display: 'block',
+          filter: 'drop-shadow(0 5px 5px rgba(0, 0, 0, 0.28))',
+        }}
+      />
+      {/* Subtle blurred propeller spin arc while airborne */}
+      {flying && (
+        <div
+          style={{
+            position: 'absolute',
+            right: '11%',
+            top: '36%',
+            width: '8%',
+            height: '44%',
+            borderRadius: '50%',
+            background: 'radial-gradient(ellipse, rgba(255,255,255,0.65) 0%, rgba(180,200,215,0.28) 65%, transparent 100%)',
+            animation: 'factoryWindowGlow 0.14s linear infinite',
+            pointerEvents: 'none',
+          }}
+        />
+      )}
+    </div>
   );
 }
 
-export function WellSprite({ size = 66 }) {
+export function WellSprite({ size = 84 }) {
   return (
-    <svg width={size} height={size * 0.92} viewBox="0 0 76 70">
-      <ellipse cx="38" cy="59" rx="28" ry="8" fill="rgba(0,0,0,0.22)" />
-      {/* Roof */}
-      <path d="M8 28L38 6l30 22z" fill="#c0392b" stroke="#5d1a13" strokeWidth="3" strokeLinejoin="round" />
-      <path d="M18 28v20M58 28v20" stroke="#6d431b" strokeWidth="5.5" />
-      {/* Water crossbeam */}
-      <path d="M16 32h44" stroke="#8d5524" strokeWidth="3.5" />
-      {/* Stone base */}
-      <rect x="14" y="42" width="48" height="19" rx="6" fill="#90a4ae" stroke="#37474f" strokeWidth="2.8" />
-      <ellipse cx="38" cy="43" rx="21" ry="5.5" fill="#29b6f6" stroke="#01579b" strokeWidth="2.2" />
-    </svg>
+    <img
+      src="/assets/environment/well.png"
+      alt="Water Well"
+      width={size}
+      height={size}
+      draggable={false}
+      style={{
+        width: size,
+        height: size,
+        objectFit: 'contain',
+        display: 'block',
+        pointerEvents: 'none',
+        filter: 'drop-shadow(0 5px 5px rgba(0, 0, 0, 0.32))',
+      }}
+    />
   );
 }
 
-export function WarehouseSprite({ size = 80 }) {
+export function WarehouseSprite({ size = 144 }) {
+  const height = Math.round(size * 0.74);
   return (
-    <svg width={size} height={size * 0.72} viewBox="0 0 96 70">
-      <ellipse cx="48" cy="61" rx="40" ry="7" fill="rgba(0,0,0,0.22)" />
-      <rect x="12" y="28" width="72" height="34" rx="4" fill="#c84b31" stroke="#591c10" strokeWidth="3" />
-      <path d="M4 30L48 6l44 24z" fill="#7c4a21" stroke="#3f210d" strokeWidth="3" strokeLinejoin="round" />
-      <rect x="33" y="38" width="30" height="24" rx="2" fill="#ffe0b2" stroke="#5d3a1a" strokeWidth="2.5" />
-      <path d="M33 38l30 24M63 38L33 62" stroke="#8d5524" strokeWidth="2" />
-      <rect x="40" y="18" width="16" height="11" rx="2" fill="#fff59d" stroke="#5d3a1a" strokeWidth="2" />
-    </svg>
+    <img
+      src="/assets/environment/warehouse.png"
+      alt="Store Warehouse"
+      width={size}
+      height={height}
+      draggable={false}
+      style={{
+        width: size,
+        height,
+        objectFit: 'contain',
+        display: 'block',
+        pointerEvents: 'none',
+        filter: 'drop-shadow(0 5px 5px rgba(0, 0, 0, 0.34))',
+      }}
+    />
   );
 }
 

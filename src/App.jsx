@@ -259,7 +259,7 @@ export default function App() {
     <div className="game-layout">
       {/* Top HUD */}
       <div className="wood-panel hud-bar">
-        <div className="hud-group" style={{ overflowX: 'auto' }}>
+        <div className="hud-group animal-buy-group">
           {(st.level.allowedAnimals || []).map((type) => {
             const def = ANIMALS[type];
             const canAfford = st.money >= def.cost;
@@ -395,8 +395,8 @@ export default function App() {
       {modal === 'truck' && (
         <TruckModal
           state={st}
-          onSend={(cargo) => {
-            const ok = sendTruck(st, cargo);
+          onSend={(cargo, animalCargo) => {
+            const ok = sendTruck(st, cargo, animalCargo);
             forceRender();
             return ok;
           }}

@@ -4,10 +4,10 @@
 export const PLAY_AREA = {
   width: 1000,
   height: 600,
-  // Interactive grass meadow bounds (inside the wooden fence)
-  meadow: { x: 185, y: 128, w: 630, h: 355 },
-  grassCols: 10,
-  grassRows: 6,
+  // Interactive grass meadow bounds inside the scalloped sandy clearing
+  meadow: { x: 255, y: 215, w: 490, h: 270 },
+  grassCols: 8,
+  grassRows: 5,
 };
 
 export const ITEMS = {
@@ -158,7 +158,7 @@ export const BEAR_TYPES = {
 
 // Positioned around the perimeter of the meadow inside 1000x600 stage.
 export const FACTORIES = {
-  // Left side (top → bottom): Egg chain
+  // Left scalloped coves (top → bottom): Egg chain
   powderPlant: {
     id: 'powderPlant',
     name: 'Powder Plant',
@@ -168,11 +168,11 @@ export const FACTORIES = {
     buildCost: 150,
     upgradeCosts: [0, 220, 400],
     processTime: 4.5,
-    x: 82,
-    y: 170,
-    dropX: 225,
-    dropY: 195,
-    color: '#f5b041',
+    x: 205,
+    y: 212,
+    dropX: 325,
+    dropY: 258,
+    color: '#9b2fae',
   },
   bakery: {
     id: 'bakery',
@@ -183,10 +183,10 @@ export const FACTORIES = {
     buildCost: 300,
     upgradeCosts: [0, 350, 650],
     processTime: 5.5,
-    x: 82,
-    y: 280,
-    dropX: 225,
-    dropY: 295,
+    x: 138,
+    y: 352,
+    dropX: 285,
+    dropY: 356,
     color: '#e67e22',
   },
   confectionery: {
@@ -198,14 +198,14 @@ export const FACTORIES = {
     buildCost: 500,
     upgradeCosts: [0, 550, 900],
     processTime: 6.5,
-    x: 82,
-    y: 390,
-    dropX: 225,
-    dropY: 395,
+    x: 162,
+    y: 466,
+    dropX: 315,
+    dropY: 446,
     color: '#ec407a',
   },
 
-  // Top left & Top right: Milk chain
+  // Upper flanking grass shoulders: Milk chain
   separator: {
     id: 'separator',
     name: 'Separator',
@@ -215,10 +215,10 @@ export const FACTORIES = {
     buildCost: 650,
     upgradeCosts: [0, 600, 1000],
     processTime: 5.5,
-    x: 295,
-    y: 66,
-    dropX: 305,
-    dropY: 162,
+    x: 342,
+    y: 162,
+    dropX: 355,
+    dropY: 248,
     color: '#42a5f5',
   },
   cheeseFactory: {
@@ -230,14 +230,14 @@ export const FACTORIES = {
     buildCost: 1100,
     upgradeCosts: [0, 900, 1400],
     processTime: 6.5,
-    x: 705,
-    y: 66,
-    dropX: 695,
-    dropY: 162,
+    x: 658,
+    y: 162,
+    dropX: 645,
+    dropY: 248,
     color: '#fbc02d',
   },
 
-  // Right side (top → bottom): Meat chain
+  // Right scalloped coves (top → bottom): Meat chain
   meatCutter: {
     id: 'meatCutter',
     name: 'Meat Cutter',
@@ -247,10 +247,10 @@ export const FACTORIES = {
     buildCost: 450,
     upgradeCosts: [0, 500, 850],
     processTime: 5.2,
-    x: 918,
-    y: 170,
-    dropX: 775,
-    dropY: 195,
+    x: 795,
+    y: 212,
+    dropX: 675,
+    dropY: 258,
     color: '#ef5350',
   },
   smokehouse: {
@@ -262,11 +262,11 @@ export const FACTORIES = {
     buildCost: 900,
     upgradeCosts: [0, 800, 1300],
     processTime: 6.0,
-    x: 918,
-    y: 280,
-    dropX: 775,
-    dropY: 295,
-    color: '#8d6e63',
+    x: 862,
+    y: 352,
+    dropX: 715,
+    dropY: 356,
+    color: '#43a047',
   },
   packingPlant: {
     id: 'packingPlant',
@@ -277,14 +277,14 @@ export const FACTORIES = {
     buildCost: 1500,
     upgradeCosts: [0, 1200, 1900],
     processTime: 6.8,
-    x: 918,
-    y: 390,
-    dropX: 775,
-    dropY: 395,
-    color: '#ab47bc',
+    x: 838,
+    y: 486,
+    dropX: 685,
+    dropY: 452,
+    color: '#f59e0b',
   },
 
-  // Bottom flank: Feather chain (balanced around Warehouse at x=500 & clear of road)
+  // Bottom apron flanking Warehouse (clear of Truck & Well)
   fanFactory: {
     id: 'fanFactory',
     name: 'Fan Factory',
@@ -294,10 +294,10 @@ export const FACTORIES = {
     buildCost: 1200,
     upgradeCosts: [0, 1000, 1600],
     processTime: 5.8,
-    x: 248,
-    y: 540,
-    dropX: 265,
-    dropY: 446,
+    x: 282,
+    y: 548,
+    dropX: 300,
+    dropY: 456,
     color: '#26a69a',
   },
   hatStudio: {
@@ -309,10 +309,10 @@ export const FACTORIES = {
     buildCost: 2200,
     upgradeCosts: [0, 1600, 2400],
     processTime: 6.8,
-    x: 378,
-    y: 540,
-    dropX: 378,
-    dropY: 446,
+    x: 642,
+    y: 548,
+    dropX: 642,
+    dropY: 456,
     color: '#5c6bc0',
   },
   atelier: {
@@ -324,10 +324,10 @@ export const FACTORIES = {
     buildCost: 3500,
     upgradeCosts: [0, 2200, 3200],
     processTime: 7.5,
-    x: 752,
-    y: 540,
-    dropX: 735,
-    dropY: 446,
+    x: 768,
+    y: 548,
+    dropX: 720,
+    dropY: 456,
     color: '#ec407a',
   },
 };
