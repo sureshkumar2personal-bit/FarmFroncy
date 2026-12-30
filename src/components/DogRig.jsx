@@ -1,4 +1,5 @@
 import React from 'react';
+import { DogFrontBack } from './DogFrontBack.jsx';
 
 // Pure-vector rigged warm brown Guard Dog with red collar & gold tag (derived from public/assets/animals/dog.svg).
 // Split into 10 strictly mutually exclusive hoisted layers (0 cross-layer duplicates)
@@ -396,7 +397,19 @@ export function DogRig({
   walkPhase = 0,
   barkPhase = 0,
   producePop = false,
+  dir = 'right',
 }) {
+  if (dir === 'down' || dir === 'up') {
+    return (
+      <DogFrontBack
+        dir={dir}
+        size={size}
+        animState={animState}
+        walkPhase={walkPhase}
+        barkPhase={barkPhase}
+      />
+    );
+  }
   const isMoving = animState === 'walk' || animState === 'run';
   const isRun = animState === 'run';
   const isBark = animState === 'bark';

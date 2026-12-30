@@ -1,4 +1,5 @@
 import React from 'react';
+import { OstrichFrontBack } from './OstrichFrontBack.jsx';
 
 // Pure-vector rigged Farm Ostrich (derived from public/assets/animals/ostrich.svg).
 // Split into 8 strictly mutually exclusive hoisted layers (0 cross-layer duplicates)
@@ -207,7 +208,19 @@ export function OstrichRig({
   animState = 'idle',
   walkPhase = 0,
   producePop = false,
+  dir = 'right',
 }) {
+  if (dir === 'down' || dir === 'up') {
+    return (
+      <OstrichFrontBack
+        dir={dir}
+        size={size}
+        animState={animState}
+        walkPhase={walkPhase}
+        producePop={producePop}
+      />
+    );
+  }
   const isMoving = animState === 'walk' || animState === 'run';
   const isRun = animState === 'run';
   const isEat = animState === 'eat';

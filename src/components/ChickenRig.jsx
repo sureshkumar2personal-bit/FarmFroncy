@@ -1,4 +1,5 @@
 import React from 'react';
+import { ChickenFrontBack } from './ChickenFrontBack.jsx';
 
 // Articulated pixel-traced pure-vector broiler Hen (derived from public/assets/animals/chicken.svg).
 // All 5 layers are strictly mutually exclusive (0 duplicate pixels) with exact #5c4632 contour strokes,
@@ -149,7 +150,19 @@ export function ChickenRig({
   animState = 'idle',
   walkPhase = 0,
   producePop = false,
+  dir = 'right',
 }) {
+  if (dir === 'down' || dir === 'up') {
+    return (
+      <ChickenFrontBack
+        dir={dir}
+        size={size}
+        animState={animState}
+        walkPhase={walkPhase}
+        producePop={producePop}
+      />
+    );
+  }
   const isMoving = animState === 'walk' || animState === 'run';
   const isRun = animState === 'run';
   const isEat = animState === 'eat';

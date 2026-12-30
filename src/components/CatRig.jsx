@@ -1,4 +1,5 @@
 import React from 'react';
+import { CatFrontBack } from './CatFrontBack.jsx';
 
 // Pure-vector rigged bright orange helper Cat (114x110, 48 colors, 0 embedded raster)
 // Split into 7 strictly mutually exclusive hoisted layers (0 cross-layer duplicates)
@@ -322,7 +323,19 @@ export function CatRig({
   walkPhase = 0,
   kickPhase = 0,
   producePop = false,
+  dir = 'right',
 }) {
+  if (dir === 'down' || dir === 'up') {
+    return (
+      <CatFrontBack
+        dir={dir}
+        size={size}
+        animState={animState}
+        walkPhase={walkPhase}
+        kickPhase={kickPhase}
+      />
+    );
+  }
   const isMoving = animState === 'walk' || animState === 'run';
   const isRun = animState === 'run';
   const isKick = animState === 'kick';

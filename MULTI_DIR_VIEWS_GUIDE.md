@@ -52,16 +52,16 @@ To conserve image quota and keep style, colors, and proportions **100% consisten
 
 ---
 
-## 4. Current Multi-Direction Coverage Status
+## 4. Current Multi-Direction Coverage Status (Animals List — 6 / 6 Complete 🎉)
 
 | Animal | Side (`left` / `right`) | Front (`down`) | Back (`up`) | Registered in `MULTI_DIR_ANIMALS` |
 | --- | :---: | :---: | :---: | :---: |
 | **Cow** | ✅ `CowRig.jsx` | ✅ `cow-front.svg` | ✅ `cow-back.svg` | ✅ |
-| **Ostrich** | ✅ `OstrichRig.jsx` *(upgrading 2-seg S-neck peck)* | ⏳ In progress | ⏳ In progress | ⏳ |
-| **Chicken** | ✅ `ChickenRig.jsx` | ⬜ Optional | ⬜ Optional | ⬜ |
-| **Pig** | ✅ `PigRig.jsx` | ⬜ Optional | ⬜ Optional | ⬜ |
-| **Cat** | ✅ `CatRig.jsx` | ⬜ Optional | ⬜ Optional | ⬜ |
-| **Dog** | ✅ `DogRig.jsx` | ⬜ Optional | ⬜ Optional | ⬜ |
+| **Ostrich** | ✅ `OstrichRig.jsx` *(8-layer 2-seg S-neck peck)* | ✅ `ostrich-front.svg` | ✅ `ostrich-back.svg` | ✅ |
+| **Pig** | ✅ `PigRig.jsx` | ✅ `pig-front.svg` | ✅ `pig-back.svg` | ✅ |
+| **Chicken** | ✅ `ChickenRig.jsx` | ✅ `chicken-front.svg` *(Claude pure-vector)* | ✅ `chicken-back.svg` *(Claude pure-vector)* | ✅ |
+| **Cat** | ✅ `CatRig.jsx` | ✅ `cat-front.svg` *(Claude pure-vector)* | ✅ `cat-back.svg` *(Claude pure-vector)* | ✅ |
+| **Dog** | ✅ `DogRig.jsx` | ✅ `dog-front.svg` *(Claude pure-vector)* | ✅ `dog-back.svg` *(Claude pure-vector)* | ✅ |
 
 ---
 

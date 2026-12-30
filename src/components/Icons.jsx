@@ -306,7 +306,7 @@ export const ANIMAL_RIGS = {
   ostrich: OstrichRig,
 };
 
-export const MULTI_DIR_ANIMALS = new Set(['cow']);
+export const MULTI_DIR_ANIMALS = new Set(['cow', 'ostrich', 'pig', 'chicken', 'cat', 'dog']);
 
 export const FACTORY_RIGS = {
   powderPlant: PowderPlantRig,

@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-labelledby="catfront-title">
+  <title id="catfront-title">Orange tabby cat, front view</title>
+  <defs>
+    <radialGradient id="catfront-headfill" gradientUnits="userSpaceOnUse" cx="42" cy="22" r="33">
+      <stop offset="0" stop-color="#ffc777"/><stop offset=".4" stop-color="#f9ab50"/><stop offset=".72" stop-color="#f39c42"/><stop offset="1" stop-color="#d97724"/>
+    </radialGradient>
+    <linearGradient id="catfront-bodyfill" gradientUnits="userSpaceOnUse" x1="50" y1="42" x2="50" y2="92">
+      <stop offset="0" stop-color="#f7a84c"/><stop offset=".45" stop-color="#f39c42"/><stop offset=".8" stop-color="#e68a33"/><stop offset="1" stop-color="#d97724"/>
+    </linearGradient>
+    <linearGradient id="catfront-earfill" gradientUnits="userSpaceOnUse" x1="0" y1="4" x2="0" y2="24">
+      <stop offset="0" stop-color="#e58a31"/><stop offset="1" stop-color="#f7a549"/>
+    </linearGradient>
+    <linearGradient id="catfront-pink" gradientUnits="userSpaceOnUse" x1="0" y1="8" x2="0" y2="24">
+      <stop offset="0" stop-color="#ffc1b4"/><stop offset="1" stop-color="#ee8579"/>
+    </linearGradient>
+    <linearGradient id="catfront-cream" gradientUnits="userSpaceOnUse" x1="0" y1="46" x2="0" y2="96">
+      <stop offset="0" stop-color="#fffaf0"/><stop offset=".6" stop-color="#fff0d6"/><stop offset="1" stop-color="#f0d3a4"/>
+    </linearGradient>
+    <radialGradient id="catfront-iris" cx=".5" cy=".75" r=".75">
+      <stop offset="0" stop-color="#ffd95e"/><stop offset=".4" stop-color="#d3cf45"/><stop offset=".75" stop-color="#8fa32f"/><stop offset="1" stop-color="#5c6a1c"/>
+    </radialGradient>
+    <radialGradient id="catfront-shine">
+      <stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset=".55" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="catfront-headclip">
+      <path d="M50 14.5C57 14.5 63 16 67 20C72 25 74 31 73 37C71.6 46.6 62 51.6 50 51.6C38 51.6 28.4 46.6 27 37C26 31 28 25 33 20C37 16 43 14.5 50 14.5Z"/>
+    </clipPath>
+    <clipPath id="catfront-bodyclip">
+      <path d="M35 42C27 51 25.4 64 28.6 75C31.6 84 68.4 84 71.4 75C74.6 64 73 51 65 42Z"/>
+    </clipPath>
+    <clipPath id="catfront-legclip">
+      <path d="M33 60C33 71 33.6 79 32.6 85.4C29.4 87.4 29.2 95.4 35 95.4H43.4C48.6 95.4 48.8 88 46 85.4C46.6 79 47.6 72 47.6 60Z"/>
+    </clipPath>
+  </defs>
+  <g id="catfront-hind-left">
+    <path d="M31 66C24 68 23.6 80 26 85C23 88 25 91.6 29 91.6H36V66Z" fill="#cf6f22" stroke="#4d2612" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M26.4 86.4Q30 84.6 35 86.4V90.6H29C26 90.6 25 88.4 26.4 86.4Z" fill="#ecd0a4"/>
+  </g>
+  <use id="catfront-hind-right" href="#catfront-hind-left" transform="translate(100 0) scale(-1 1)"/>
+  <g id="catfront-body">
+    <path d="M35 42C27 51 25.4 64 28.6 75C31.6 84 68.4 84 71.4 75C74.6 64 73 51 65 42Z" fill="url(#catfront-bodyfill)"/>
+    <g clip-path="url(#catfront-bodyclip)">
+      <path d="M37 46C36 58 41 72 50 77C59 72 64 58 63 46Z" fill="url(#catfront-cream)"/>
+      <path d="M43 60l2.4 4 2-3.4 2.6 5 2.6-5 2 3.4 2.4-4" fill="none" stroke="#e3c08c" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M26 56Q31 56 34 59M26 63Q31 63 34.6 66M74 56Q69 56 66 59M74 63Q69 63 65.4 66" fill="none" stroke="#bf5f1a" stroke-width="2.4" stroke-linecap="round" opacity=".85"/>
+      <path d="M28 44C36 54 64 54 72 44V52C62 59 38 59 28 52Z" fill="#8a4a18" opacity=".3"/>
+    </g>
+    <path d="M35 42C27 51 25.4 64 28.6 75C31.6 84 68.4 84 71.4 75C74.6 64 73 51 65 42Z" fill="none" stroke="#4d2612" stroke-width="2.2" stroke-linejoin="round"/>
+  </g>
+  <g id="catfront-leg-left">
+    <path d="M33 66C33 73 33.6 79 32.6 85.4C29.4 87.4 29.2 95.4 35 95.4H43.4C48.6 95.4 48.8 88 46 85.4C46.6 80 47.3 76 47.4 71C44 66 37 64 33 66Z" fill="url(#catfront-bodyfill)"/>
+    <g clip-path="url(#catfront-legclip)">
+      <path d="M31 71Q36 74 39 71M31 78Q36 81 39 78" fill="none" stroke="#bf5f1a" stroke-width="2.3" stroke-linecap="round" opacity=".85"/>
+      <path d="M28 88C32 84.6 35 87.6 38.6 85.4C42 87.4 46 84.6 50 88V98H28Z" fill="url(#catfront-cream)"/>
+      <ellipse cx="39" cy="96" rx="10" ry="2.4" fill="#8a5a30" opacity=".25"/>
+      <ellipse cx="37.4" cy="88.8" rx="4.4" ry="2" fill="url(#catfront-shine)"/>
+    </g>
+    <path d="M33.1 70C33.5 76 33.4 80 32.6 85.4C29.4 87.4 29.2 95.4 35 95.4H43.4C48.6 95.4 48.8 88 46 85.4C46.4 81 47.1 78 47.3 73" fill="none" stroke="#4d2612" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M36.6 91.4V94.6M41.6 91.4V94.6" stroke="#4d2612" stroke-width="1.3" stroke-linecap="round"/>
+  </g>
+  <use id="catfront-leg-right" href="#catfront-leg-left" transform="translate(100 0) scale(-1 1)"/>
+  <g id="catfront-ear-left">
+    <path d="M29.6 27C27.4 18 27.6 10 29.8 5.2C36 7.4 42.4 12 45.4 17.4Z" fill="url(#catfront-earfill)" stroke="#4d2612" stroke-width="2.2" stroke-linejoin="round"/>
+    <path d="M32.2 22C31.2 16.6 31.4 12.6 32.2 9.8C36 11.6 39.4 14.4 41.4 17.4Z" fill="url(#catfront-pink)"/>
+    <path d="M34 20C34 18 34.4 16.6 35 15.4M37.2 18.4C37.2 17.4 37.6 16.6 38 16" fill="none" stroke="#fff1dd" stroke-width="1.3" stroke-linecap="round"/>
+  </g>
+  <use id="catfront-ear-right" href="#catfront-ear-left" transform="translate(100 0) scale(-1 1)"/>
+  <g id="catfront-head">
+    <path d="M50 14.5C57 14.5 63 16 67 20C72 25 74 31 73 37C71.6 46.6 62 51.6 50 51.6C38 51.6 28.4 46.6 27 37C26 31 28 25 33 20C37 16 43 14.5 50 14.5Z" fill="url(#catfront-headfill)"/>
+    <g clip-path="url(#catfront-headclip)">
+      <ellipse cx="50" cy="53" rx="22" ry="6" fill="#a9541a" opacity=".35"/>
+      <path d="M50 15V23.4M44.4 15.4Q44.6 19 46 22M55.6 15.4Q55.4 19 54 22M26 33.4Q29.6 33.2 31.8 35M27 39.6Q30.4 38.8 32.6 39.8M74 33.4Q70.4 33.2 68.2 35M73 39.6Q69.6 38.8 67.4 39.8" fill="none" stroke="#bf5f1a" stroke-width="2.3" stroke-linecap="round"/>
+      <ellipse cx="37.6" cy="21" rx="6.5" ry="3" fill="url(#catfront-shine)" transform="rotate(-28 37.6 21)"/>
+    </g>
+    <path d="M50 14.5C57 14.5 63 16 67 20C72 25 74 31 73 37C71.6 46.6 62 51.6 50 51.6C38 51.6 28.4 46.6 27 37C26 31 28 25 33 20C37 16 43 14.5 50 14.5Z" fill="none" stroke="#4d2612" stroke-width="2.2" stroke-linejoin="round"/>
+  </g>
+  <g id="catfront-muzzle">
+    <path d="M50 36.4C46 36.4 40.6 38.6 40.6 43.2C40.6 47.4 46 49.4 50 49.4C54 49.4 59.4 47.4 59.4 43.2C59.4 38.6 54 36.4 50 36.4Z" fill="url(#catfront-cream)"/>
+    <ellipse cx="34.4" cy="41" rx="3" ry="1.8" fill="#f2705a" opacity=".38"/>
+    <ellipse cx="65.6" cy="41" rx="3" ry="1.8" fill="#f2705a" opacity=".38"/>
+  </g>
+  <g id="catfront-eyes">
+    <g id="catfront-eye">
+      <ellipse cx="40" cy="31.8" rx="5.2" ry="5.9" fill="#4d2612"/>
+      <ellipse cx="40" cy="32.1" rx="4.2" ry="4.9" fill="url(#catfront-iris)"/>
+      <ellipse cx="40" cy="31.7" rx="2.3" ry="3.7" fill="#1a0d06"/>
+    </g>
+    <use href="#catfront-eye" transform="translate(100 0) scale(-1 1)"/>
+    <g fill="#fff">
+      <circle cx="38.5" cy="29.6" r="1.5"/><circle cx="41.5" cy="34.3" r=".75"/>
+      <circle cx="58.5" cy="29.6" r="1.5"/><circle cx="61.5" cy="34.3" r=".75"/>
+    </g>
+  </g>
+  <g id="catfront-nose">
+    <path d="M50 40.8V42.8M50 42.8Q48.4 46 44.8 44.2M50 42.8Q51.6 46 55.2 44.2" fill="none" stroke="#4d2612" stroke-width="1.4" stroke-linecap="round"/>
+    <path d="M47.2 38.4Q50 37 52.8 38.4Q52 41 50 41.6Q48 41 47.2 38.4Z" fill="#f28b8b" stroke="#4d2612" stroke-width="1.2" stroke-linejoin="round"/>
+    <ellipse cx="49.2" cy="38.9" rx=".9" ry=".5" fill="#fff" opacity=".85"/>
+  </g>
+  <path id="catfront-whiskers" d="M39 42.4L22.4 39.6M39 44.2L22 45M39.6 46L24 50M61 42.4L77.6 39.6M61 44.2L78 45M60.4 46L76 50" fill="none" stroke="#4d2612" stroke-width=".9" stroke-linecap="round"/>
+</svg>

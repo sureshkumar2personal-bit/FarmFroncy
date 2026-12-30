@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-labelledby="chickenfront-title">
+  <title id="chickenfront-title">Cream-white hen, front view</title>
+  <defs>
+    <radialGradient id="chickenfront-bodyfill" gradientUnits="userSpaceOnUse" cx="43" cy="38" r="56">
+      <stop offset="0" stop-color="#ffffff"/><stop offset=".4" stop-color="#fffaf0"/><stop offset=".68" stop-color="#f8ead0"/><stop offset=".88" stop-color="#e8d0a8"/><stop offset="1" stop-color="#d3b586"/>
+    </radialGradient>
+    <linearGradient id="chickenfront-wingfill" gradientUnits="userSpaceOnUse" x1="18" y1="46" x2="30" y2="78">
+      <stop offset="0" stop-color="#fffdf7"/><stop offset=".5" stop-color="#f9ecd4"/><stop offset="1" stop-color="#dfc398"/>
+    </linearGradient>
+    <linearGradient id="chickenfront-combfill" gradientUnits="userSpaceOnUse" x1="0" y1="2" x2="0" y2="20">
+      <stop offset="0" stop-color="#ff6f61"/><stop offset=".35" stop-color="#e53935"/><stop offset="1" stop-color="#b71c1c"/>
+    </linearGradient>
+    <linearGradient id="chickenfront-wattlefill" gradientUnits="userSpaceOnUse" x1="0" y1="34" x2="0" y2="47">
+      <stop offset="0" stop-color="#c62828"/><stop offset=".45" stop-color="#e53935"/><stop offset="1" stop-color="#b71c1c"/>
+    </linearGradient>
+    <linearGradient id="chickenfront-legfill" gradientUnits="userSpaceOnUse" x1="0" y1="80" x2="0" y2="96">
+      <stop offset="0" stop-color="#e58f1c"/><stop offset=".45" stop-color="#ffb52e"/><stop offset="1" stop-color="#f09a1a"/>
+    </linearGradient>
+    <linearGradient id="chickenfront-beakfill" gradientUnits="userSpaceOnUse" x1="0" y1="27" x2="0" y2="38">
+      <stop offset="0" stop-color="#ffe27a"/><stop offset=".45" stop-color="#ffc02e"/><stop offset="1" stop-color="#e88a12"/>
+    </linearGradient>
+    <linearGradient id="chickenfront-eyefill" gradientUnits="userSpaceOnUse" x1="0" y1="21" x2="0" y2="30">
+      <stop offset="0" stop-color="#120a06"/><stop offset=".6" stop-color="#2d1a10"/><stop offset="1" stop-color="#7a4a26"/>
+    </linearGradient>
+    <radialGradient id="chickenfront-shine">
+      <stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".55" stop-color="#fff" stop-opacity=".4"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="chickenfront-bodyclip">
+      <path d="M50 13C59 13 65 19 65.5 27.5C66 36 73 40 77.5 49C84 63 76 84.5 50 85C24 84.5 16 63 22.5 49C27 40 34 36 34.5 27.5C35 19 41 13 50 13Z"/>
+    </clipPath>
+  </defs>
+  <g id="chickenfront-leg-left" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M39 80V89.6M39 89.6L32.4 93.6M39 89.6V95M39 89.6L45.4 93.6" stroke="#5c4632" stroke-width="6"/>
+    <path d="M39 80V89.6M39 89.6L32.4 93.6M39 89.6V95M39 89.6L45.4 93.6" stroke="url(#chickenfront-legfill)" stroke-width="2.9"/>
+    <path d="M38.4 84V89" stroke="#ffe59a" stroke-width=".9"/>
+  </g>
+  <g id="chickenfront-leg-right" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M61 80V89.6M61 89.6L67.6 93.6M61 89.6V95M61 89.6L54.6 93.6" stroke="#5c4632" stroke-width="6"/>
+    <path d="M61 80V89.6M61 89.6L67.6 93.6M61 89.6V95M61 89.6L54.6 93.6" stroke="url(#chickenfront-legfill)" stroke-width="2.9"/>
+    <path d="M60.4 84V89" stroke="#ffe59a" stroke-width=".9"/>
+  </g>
+  <g id="chickenfront-comb">
+    <path d="M41 19C36.5 13 37 7 41 6.6C43.6 6.4 45 8.4 45.8 10.4C45.6 5.4 47.4 2.4 50 2.4C52.6 2.4 54.4 5.4 54.2 10.4C55 8.4 56.4 6.4 59 6.6C63 7 63.5 13 59 19Z" fill="url(#chickenfront-combfill)" stroke="#5c4632" stroke-width="2.2" stroke-linejoin="round"/>
+    <path d="M40.8 9.4C39.8 11 40 12.4 40.6 13.6M49 5.4C48 7.4 48 9.4 48.2 11M57.8 9.2C56.8 10.4 56.8 11.6 57 12.8" fill="none" stroke="#ffb9ae" stroke-width="1.3" stroke-linecap="round"/>
+  </g>
+  <g id="chickenfront-body">
+    <path d="M50 13C59 13 65 19 65.5 27.5C66 36 73 40 77.5 49C84 63 76 84.5 50 85C24 84.5 16 63 22.5 49C27 40 34 36 34.5 27.5C35 19 41 13 50 13Z" fill="url(#chickenfront-bodyfill)"/>
+    <g clip-path="url(#chickenfront-bodyclip)">
+      <ellipse cx="50" cy="87" rx="27" ry="9" fill="#c79f68" opacity=".35"/>
+      <path d="M33 37C40 45 60 45 67 37C65 48 57 50.5 50 50.5C43 50.5 35 48 33 37Z" fill="#d9b985" opacity=".4"/>
+      <g fill="none" stroke-linecap="round">
+        <path d="M40 56Q44 59.8 48 56M52 56Q56 59.8 60 56M34 63Q38 66.8 42 63M46 63Q50 66.8 54 63M58 63Q62 66.8 66 63M40 70Q44 73.8 48 70M52 70Q56 73.8 60 70M46 77Q50 80.8 54 77" stroke="#dcbd8b" stroke-width="1.3"/>
+        <path d="M40 57.3Q44 61.1 48 57.3M52 57.3Q56 61.1 60 57.3M34 64.3Q38 68.1 42 64.3M46 64.3Q50 68.1 54 64.3M58 64.3Q62 68.1 66 64.3M40 71.3Q44 75.1 48 71.3M52 71.3Q56 75.1 60 71.3M46 78.3Q50 82.1 54 78.3" stroke="#fff" stroke-width="1" opacity=".8"/>
+      </g>
+      <ellipse cx="42" cy="54" rx="11" ry="8" fill="url(#chickenfront-shine)" transform="rotate(-20 42 54)"/>
+      <ellipse cx="43" cy="18.5" rx="7" ry="3.6" fill="url(#chickenfront-shine)" transform="rotate(-22 43 18.5)"/>
+    </g>
+    <path d="M50 13C59 13 65 19 65.5 27.5C66 36 73 40 77.5 49C84 63 76 84.5 50 85C24 84.5 16 63 22.5 49C27 40 34 36 34.5 27.5C35 19 41 13 50 13Z" fill="none" stroke="#5c4632" stroke-width="2.2" stroke-linejoin="round"/>
+  </g>
+  <g id="chickenfront-wing-left">
+    <path d="M26.5 47C17 51 12.5 62 15.5 73C16.6 76.6 20 76 21 73.6C22 77.4 26 77 26.8 73.6C28.6 75.6 31.6 74 31.6 70.6C35 62 34 51 26.5 47Z" fill="url(#chickenfront-wingfill)" stroke="#5c4632" stroke-width="2.1" stroke-linejoin="round"/>
+    <path d="M21 73C20 69 20.6 65 22 62M26.8 73C26 69 26.4 66 27.6 63" fill="none" stroke="#c9a673" stroke-width="1.3" stroke-linecap="round"/>
+    <path d="M19 59q2.8 3.2 5.4 0q2.8 3.2 5.4 0" fill="none" stroke="#dcbd8b" stroke-width="1.2" stroke-linecap="round"/>
+    <ellipse cx="24" cy="54" rx="5" ry="3.6" fill="url(#chickenfront-shine)" transform="rotate(-40 24 54)"/>
+  </g>
+  <use id="chickenfront-wing-right" href="#chickenfront-wing-left" transform="translate(100 0) scale(-1 1)"/>
+  <g id="chickenfront-wattle">
+    <g fill="url(#chickenfront-wattlefill)" stroke="#5c4632" stroke-width="1.8" stroke-linejoin="round">
+      <path d="M49.8 35C44 35 42.4 41 43.8 44.6C45 47.6 49 47.4 50 43.6Z"/>
+      <path d="M50.2 35C56 35 57.6 41 56.2 44.6C55 47.6 51 47.4 50 43.6Z"/>
+    </g>
+    <path d="M46 41C45.7 42.2 45.8 43 46.2 43.8M53 41C52.7 42.2 52.8 43 53.2 43.8" fill="none" stroke="#ffb9ae" stroke-width="1.2" stroke-linecap="round"/>
+  </g>
+  <g id="chickenfront-eyes">
+    <ellipse cx="38.6" cy="32.4" rx="2.6" ry="1.6" fill="#f7a58c" opacity=".5"/>
+    <ellipse cx="61.4" cy="32.4" rx="2.6" ry="1.6" fill="#f7a58c" opacity=".5"/>
+    <ellipse cx="42" cy="25.6" rx="3.5" ry="4.2" fill="url(#chickenfront-eyefill)"/>
+    <ellipse cx="58" cy="25.6" rx="3.5" ry="4.2" fill="url(#chickenfront-eyefill)"/>
+    <g fill="#fff">
+      <circle cx="40.9" cy="24" r="1.35"/><circle cx="43.3" cy="27.6" r=".65"/>
+      <circle cx="56.9" cy="24" r="1.35"/><circle cx="59.3" cy="27.6" r=".65"/>
+    </g>
+  </g>
+  <g id="chickenfront-beak">
+    <path d="M44.2 30.6C46 27.4 54 27.4 55.8 30.6C54.6 34.4 52 37.4 50 38.6C48 37.4 45.4 34.4 44.2 30.6Z" fill="url(#chickenfront-beakfill)" stroke="#5c4632" stroke-width="1.8" stroke-linejoin="round"/>
+    <path d="M46 32.8Q50 35 54 32.8" fill="none" stroke="#b86a10" stroke-width="1" stroke-linecap="round"/>
+    <ellipse cx="48.4" cy="30.3" rx="2" ry=".9" fill="#fff" opacity=".85"/>
+  </g>
+</svg>

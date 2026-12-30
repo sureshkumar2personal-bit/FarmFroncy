@@ -1,4 +1,5 @@
 import React from 'react';
+import { PigFrontBack } from './PigFrontBack.jsx';
 
 // Articulated pixel-traced pure-vector rosy Pig (derived from public/assets/animals/pig.svg).
 // All 7 layers are strictly mutually exclusive (0 duplicate pixels) with exact #6b3b36 contour strokes,
@@ -228,7 +229,19 @@ export function PigRig({
   animState = 'idle',
   walkPhase = 0,
   producePop = false,
+  dir = 'right',
 }) {
+  if (dir === 'down' || dir === 'up') {
+    return (
+      <PigFrontBack
+        dir={dir}
+        size={size}
+        animState={animState}
+        walkPhase={walkPhase}
+        producePop={producePop}
+      />
+    );
+  }
   const isMoving = animState === 'walk' || animState === 'run';
   const isRun = animState === 'run';
   const isEat = animState === 'eat';
