@@ -14,7 +14,7 @@ import {
   getAnimalSellPrice,
   getAnimalCargoSize,
 } from '../game/engine.js';
-import { AnimalSprite, ItemIcon, BearSprite, StarIcon, MedalBadge, TruckSprite, PlaneSprite } from './Icons.jsx';
+import { AnimalSprite, ItemIcon, BearSprite, StarIcon, MedalBadge, TruckSprite, PlaneSprite, ShopUpgradeIcon } from './Icons.jsx';
 
 function Backdrop({ onClose, children, wide = false }) {
   return (
@@ -487,8 +487,11 @@ export function ShopModal({ stars, upgrades, onBuyUpgrade, onClose }) {
               }}
             >
               <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontWeight: 900, fontSize: 15 }}>{u.name}</span>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <ShopUpgradeIcon id={u.id} size={34} />
+                    <span style={{ fontWeight: 900, fontSize: 15 }}>{u.name}</span>
+                  </div>
                   <span style={{ fontSize: 11.5, fontWeight: 800, color: '#8a5a00', background: '#ffe8a3', padding: '2px 7px', borderRadius: 99 }}>
                     Lv {cur}/{u.maxLevel}
                   </span>
@@ -534,105 +537,68 @@ export function ShopModal({ stars, upgrades, onBuyUpgrade, onClose }) {
 }
 
 export function BlueprintModal({ onClose }) {
+  const Tile = ({ children, title, price, isImport = false }) => (
+    <div
+      className={`chain-tile ${isImport ? 'is-import' : ''}`}
+      title={title}
+    >
+      {children}
+      {price != null && <span className="chain-price">{formatMoney(price)}</span>}
+    </div>
+  );
+
   return (
     <Backdrop onClose={onClose} wide>
-      <div className="modal-header">
-        <h2 className="modal-title">📐 Game Blueprint & Production Chains</h2>
+      <div className="modal-header chain-header">
+        <h2 className="modal-title">📐 Chains</h2>
         <button className="icon-close" onClick={onClose}>×</button>
       </div>
 
-      <p style={{ fontSize: 12.5, color: '#6b4c2e', marginTop: 0, lineHeight: 1.4 }}>
-        Reverse-engineered core loop of <b>Farm Frenzy 2</b> rebuilt from first principles in React + Vite:
-        <b> Well → Grass → Animals → Raw Goods → Factories (+ Plane Imports) → Warehouse → Truck → Cash → Medals & Stars.</b>
-      </p>
-
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div className="chain-list">
         {CHAIN_BLUEPRINTS.map((chain) => (
           <div
             key={chain.id}
-            style={{
-              background: '#fffdf7',
-              border: `2.5px solid ${chain.color}`,
-              borderRadius: 14,
-              padding: '10px 12px',
-            }}
+            className="chain-row"
+            style={{ borderColor: chain.color }}
           >
-            <div style={{ fontWeight: 900, fontSize: 14, color: chain.color, marginBottom: 6 }}>
-              {chain.title}
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              {chain.steps.map((st, idx) => {
-                const it = ITEMS[st.item];
-                const fac = Object.values(FACTORIES).find((f) => f.output === st.item);
-                return (
-                  <React.Fragment key={st.item}>
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 6,
-                        background: '#fff6e0',
-                        border: '1.5px solid #d9b87a',
-                        borderRadius: 10,
-                        padding: '4px 8px',
-                      }}
-                    >
-                      <ItemIcon id={st.item} size={26} />
-                      <div>
-                        <div style={{ fontSize: 11.5, fontWeight: 900, display: 'flex', alignItems: 'center', gap: 4 }}>
-                          {it.name}
-                          {st.extra && (
-                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2, fontSize: 9.5, color: '#1565c0' }}>
-                              (+<ItemIcon id={st.extra} size={15} />)
-                            </span>
-                          )}
-                        </div>
-                        <div style={{ fontSize: 10, color: '#6b4c2e' }}>
-                          {formatMoney(it.sell)} · {st.source}
-                          {fac ? ` (${formatMoney(fac.buildCost)})` : ''}
-                        </div>
-                      </div>
-                    </div>
-                    {idx < chain.steps.length - 1 && (
-                      <span style={{ fontWeight: 900, color: '#7c4a21' }}>→</span>
-                    )}
-                  </React.Fragment>
-                );
-              })}
-            </div>
+            {/* Leading animal sprite -> raw product */}
+            <Tile title={ANIMALS[chain.animal]?.name}>
+              <AnimalSprite type={chain.animal} size={32} animState="idle" />
+            </Tile>
+
+            {chain.steps.map((st) => {
+              const it = ITEMS[st.item];
+              const extraIt = st.extra ? ITEMS[st.extra] : null;
+              return (
+                <React.Fragment key={st.item}>
+                  {extraIt && (
+                    <>
+                      <span className="chain-op chain-plus">+</span>
+                      <Tile title={extraIt.name} price={extraIt.buy} isImport>
+                        <ItemIcon id={st.extra} size={26} />
+                      </Tile>
+                    </>
+                  )}
+                  <span className="chain-op chain-arrow">→</span>
+                  <Tile title={it.name} price={it.sell}>
+                    <ItemIcon id={st.item} size={28} />
+                  </Tile>
+                </React.Fragment>
+              );
+            })}
           </div>
         ))}
       </div>
 
-      <h3 style={{ margin: '14px 0 8px', fontSize: 15, color: '#46250b' }}>Predators (Bears)</h3>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 8 }}>
+      <div className="chain-bears">
         {Object.values(BEAR_TYPES).map((b) => (
-          <div
-            key={b.id}
-            style={{
-              background: '#fffdf7',
-              border: '2px solid #d9b87a',
-              borderRadius: 12,
-              padding: '6px 10px',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-            }}
-          >
-            <BearSprite type={b.id} size={36} />
-            <div>
-              <div style={{ fontWeight: 900, fontSize: 12.5 }}>{b.name}</div>
-              <div style={{ fontSize: 10.5, color: '#6b4c2e' }}>
-                {b.clicksToCage} taps · Sells {formatMoney(b.sell)}
-              </div>
-            </div>
+          <div key={b.id} className="chain-bear-chip" title={b.name}>
+            <BearSprite type={b.id} size={28} />
+            <span className="chain-bear-meta">{b.clicksToCage}×</span>
+            <span className="chain-op chain-arrow" style={{ fontSize: 13 }}>→</span>
+            <span className="chain-price" style={{ position: 'static', transform: 'none' }}>{formatMoney(b.sell)}</span>
           </div>
         ))}
-      </div>
-
-      <div style={{ marginTop: 12, fontSize: 11.5, color: '#6b4c2e' }}>
-        <b>Factory Scaling:</b> Upgrade any factory up to Lv 3 to multiply batch output (1× / 2× / 3×) and speed (1× / 1.35× / 1.75×).
-        Total factories implemented: {Object.keys(FACTORIES).length}.
       </div>
     </Backdrop>
   );

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+<defs>
+ <linearGradient id="milk_body" x1="0" y1="0" x2="1" y2=".2"><stop stop-color="#fff"/><stop offset=".55" stop-color="#e7eff7"/><stop offset="1" stop-color="#c9d9ea"/></linearGradient>
+ <linearGradient id="milk_cap" x2="0" y2="1"><stop stop-color="#5cb8ff"/><stop offset="1" stop-color="#1f78c8"/></linearGradient>
+</defs>
+<path d="M46 17h36v16l9 14v59c0 6-4 10-10 10H47c-6 0-10-4-10-10V47l9-14V17Z" fill="url(#milk_body)" stroke="#2d4d6b" stroke-width="3.5" stroke-linejoin="round"/>
+<rect x="43" y="12" width="42" height="16" rx="4" fill="url(#milk_cap)" stroke="#2d4d6b" stroke-width="3"/><path d="M51 14v12m8-12v12m8-12v12m8-12v12" stroke="#bde5ff" stroke-width="2" opacity=".8"/>
+<path d="M39 58h50v30H39Z" fill="#b3e5fc" stroke="#2d4d6b" stroke-width="2.5"/><path d="M64 64c-5 7-7 10-7 13a7 7 0 0 0 14 0c0-3-2-6-7-13Z" fill="#fff8e8" stroke="#c89b58" stroke-width="1.5"/>
+<path d="M46 48v55" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".9"/><path d="M82 48v51" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".65"/></svg>

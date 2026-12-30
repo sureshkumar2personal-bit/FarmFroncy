@@ -2,7 +2,10 @@
 
 This document records the exact, repeatable workflow used for `Chicken` so **every future asset** (animals, predators, mills/factories, food items, vehicles, and props) is converted with consistent quality, clean transparency, true vector SVG output, and lively animation.
 
-> Companion list of all assets, themes, and colors: [ASSETS_LIST.md](./ASSETS_LIST.md)
+> Companion docs:
+> - [ASSETS_LIST.md](./ASSETS_LIST.md) — 2-column checklist of all assets & descriptions
+> - [ASSET_ROLES_AND_STROKES.md](./ASSET_ROLES_AND_STROKES.md) — each asset's gameplay role, required behaviors/AI states, articulated layers & stroke specs
+> - [MULTI_DIR_VIEWS_GUIDE.md](./MULTI_DIR_VIEWS_GUIDE.md) — front (`down`), back (`up`), and side (`left`/`right`) 4-direction view guide
 
 ---
 
@@ -85,21 +88,21 @@ Connect rigged components to `src/game/engine.js` state & `src/index.css`:
 - [x] **Chicken / Hen** — Cutout (`chicken.png`) → Vector SVG (`chicken.svg`) → Rigged Single-Body (`ChickenRig.jsx`: walk/run/eat/idle/pop)
 - [x] **Pig** — Cutout (`pig.png`, flipped right) → Vector SVG (`pig.svg`) → Rigged Single-Body (`PigRig.jsx`: quadruped trot/run/eat/idle/pop)
 - [x] **Cow** — Original sprite (`cow.png`) → Vector SVG (`cow.svg`) → Rigged Single-Body (`CowRig.jsx`: diagonal walk/run/graze/swish/pop)
-- [ ] **Ostrich**
-- [ ] **Cat**
-- [ ] **Dog**
+- [x] **Ostrich** — Cutout (`ostrich.png`) → Vector SVG (`ostrich.svg`) → Rigged Single-Body (`OstrichRig.jsx`: 8 mutually exclusive layers, `#262122` pixel-derived contour strokes, bipedal stride, 2-segment curved S-neck grass pecking dip, icy-white tail plume & wing ruffle, feather-pop sparkles)
+- [x] **Cat** — Cutout (`cat.png`) → Vector SVG (`cat.svg`) → Rigged Single-Body (`CatRig.jsx`: 7 mutually exclusive layers, diagonal trot/sprint/tail wag/idle)
+- [x] **Dog** (`public/assets/animals/dog.png`, `public/assets/animals/dog.svg`, `src/components/DogRig.jsx`)
 
 ### Predators (Bears)
-- [ ] **Panda**
-- [ ] **Grizzly**
-- [ ] **Black Bear**
-- [ ] **White Bear**
+- [x] **Panda** (`public/assets/bears/panda.png`, `BEAR_IMAGES`, steel cage overlay)
+- [x] **Grizzly** (`public/assets/bears/grizzly.png`, `BEAR_IMAGES`, steel cage overlay)
+- [x] **Black Bear** (`public/assets/bears/black-bear.png`, `BEAR_IMAGES`, steel cage overlay)
+- [x] **White Bear** (`public/assets/bears/white-bear.png`, `BEAR_IMAGES`, steel cage overlay)
 
 ### Mills / Factories (11)
 - [x] **Egg Chain:** [x] Powder Plant (purple-roof open-front stall `powder-plant.png` → `PowderPlantRig.jsx` with Egg Powder hanging sign, spinning grinder shimmer & thermometer bar), [x] Bakery (warm orange `#e67e22` brick-oven stall `bakery.png` → `BakeryRig.jsx` with Cupcake gable sign, glowing brick oven & chimney smoke), [x] Confectionery (bright pink `#ec407a` cake boutique `confectionery.png` → `ConfectioneryRig.jsx` with Cake gable sign, striped awnings, glowing pastry oven & chimney smoke)
-- [ ] **Meat Chain:** Meat Cutter, Smokehouse, Packing Plant
-- [ ] **Milk Chain:** Separator, Cheese Mill
-- [ ] **Feather Chain:** Fan Factory, Hat Studio, Atelier
+- [x] **Meat Chain:** [x] Meat Cutter (butcher-red `#ef5350` open-front workshop `meat-cutter.png` → `MeatCutterRig.jsx` with Bacon gable sign, spinning grinder highlight & chimney smoke), [x] Smokehouse (smoky wood-brown `#8d6e63` timber cabin `smokehouse.png` → `SmokehouseRig.jsx` with Smoked Bacon gable sign, glowing firebox & chimney smoke), [x] Packing Plant (violet-purple `#ab47bc` packaging stall `packing-plant.png` → `PackingPlantRig.jsx` with conveyor press highlight, Packed Meat gable sign & chimney smoke)
+- [x] **Milk Chain:** [x] Separator (sky-blue `#42a5f5` dairy creamery `separator.png` → `SeparatorRig.jsx` with Butter gable sign, spinning crank highlight & chimney smoke), [x] Cheese Mill (cheddar-gold `#fbc02d` artisan cheese house `cheese-mill.png` → `CheeseMillRig.jsx` with Cheese gable sign, spinning screw press highlight & chimney smoke)
+- [x] **Feather Chain:** [x] Fan Factory (teal `#26a69a` workshop `fan-factory.png` → `FanFactoryRig.jsx`), [x] Hat Studio (indigo `#5c6bc0` boutique `hat-studio.png` → `HatStudioRig.jsx`), [x] Atelier (magenta-pink `#ec407a` tailor boutique `atelier.png` → `AtelierRig.jsx`)
 
 ### Infrastructure & Vehicles
 - [x] **Well** — Rustic square wooden log well (`public/assets/environment/well.png` matching `12-23-17.mp4`, animated `0.72s` up/down pump while refilling, still blue segmented meter, empty coin badge & bouncing red arrow)
@@ -109,11 +112,12 @@ Connect rigged components to `src/game/engine.js` state & `src/index.css`:
 - [x] **Cargo Plane** — Bright blue fuselage, red tail fin, golden-yellow wings (`public/assets/environment/plane.png`, facing flip west/east & propeller shimmer while flying)
 
 ### Goods, Imports & Badges
-- [ ] Raw Products (Egg, Meat, Milk, Feather)
-- [ ] Processed Foods & Goods (11 items)
-- [ ] Imported Goods (Flour, Spices, Package, Plain Hat, Cloth)
-- [ ] Caged Bears (4 items)
-- [ ] UI Badges (Star, Gold/Silver/Bronze Medals)
+- [x] Raw Products (4 / 4): Egg (`egg.png`), Meat (`meat.png`), Milk (`milk.png`), Feather (`feather.png`) — wired via `ITEM_IMAGES` in `Icons.jsx`
+- [x] Processed Foods & Goods (11 / 11): Egg Powder, Cupcake, Cake, Bacon, Smoked Bacon, Packed Meat, Butter, Cheese, Fan, Feathered Hat, Costume (`public/assets/items/*.png`, wired via `ITEM_IMAGES`)
+- [x] Imported Goods (5 / 5): Flour, Spices, Package, Plain Hat, Cloth (`public/assets/items/*.png`, wired via `ITEM_IMAGES`)
+- [x] Caged Bears (4 / 4: reuse `BEAR_IMAGES` + steel-gray iron cage bar & lock overlay in `Icons.jsx`)
+- [x] Shop Upgrade Icons (5 / 5: Well Pump, Warehouse, Market Truck, Cargo Plane, Iron Cage — `public/assets/ui/*.png`, wired via `ShopUpgradeIcon` in `Icons.jsx` & `Modals.jsx`)
+- [x] UI Badges (4 / 4: Star, Gold/Silver/Bronze Medals — `public/assets/ui/*.png`, wired via `StarIcon` & `MedalBadge` in `Icons.jsx`)
 
 ---
 

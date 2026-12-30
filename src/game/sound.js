@@ -56,6 +56,10 @@ export const sfx = {
     tone(660, 0.08, 'sine', 0.08, 990);
     tone(990, 0.12, 'triangle', 0.06, 1320, 0.05);
   },
+  kick() {
+    tone(250, 0.075, 'triangle', 0.095, 560);
+    tone(420, 0.09, 'sine', 0.06, 190, 0.03);
+  },
   buy() {
     tone(440, 0.08, 'triangle', 0.08, 620);
     tone(660, 0.12, 'triangle', 0.07, 880, 0.06);

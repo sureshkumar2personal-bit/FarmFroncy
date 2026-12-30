@@ -62,6 +62,14 @@ function loadSave() {
   }
 }
 
+function checkMobilePortrait() {
+  if (typeof window === 'undefined') return false;
+  const isPortrait = window.matchMedia('(orientation: portrait)').matches;
+  const isCoarse = window.matchMedia('(pointer: coarse)').matches;
+  const w = window.innerWidth;
+  return isPortrait && (w <= 900 || (isCoarse && w <= 1024));
+}
+
 export default function App() {
   const [save, setSave] = useState(loadSave);
   const [screen, setScreen] = useState('map'); // 'map' | 'game'
@@ -69,6 +77,52 @@ export default function App() {
   const [muted, setMutedState] = useState(isMuted());
   const [manualPaused, setManualPaused] = useState(false);
   const [lastEarnedStars, setLastEarnedStars] = useState(0);
+  const [isMobilePortrait, setIsMobilePortrait] = useState(checkMobilePortrait);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  // Track mobile portrait so the UI auto-rotates into landscape automatically (NO popup!)
+  useEffect(() => {
+    const update = () => setIsMobilePortrait(checkMobilePortrait());
+    const mqlOrient = window.matchMedia('(orientation: portrait)');
+    const mqlCoarse = window.matchMedia('(pointer: coarse)');
+    update();
+    window.addEventListener('resize', update);
+    window.addEventListener('orientationchange', update);
+    mqlOrient.addEventListener?.('change', update);
+    mqlCoarse.addEventListener?.('change', update);
+    return () => {
+      window.removeEventListener('resize', update);
+      window.removeEventListener('orientationchange', update);
+      mqlOrient.removeEventListener?.('change', update);
+      mqlCoarse.removeEventListener?.('change', update);
+    };
+  }, []);
+
+  // Silently attempt real OS landscape lock on load & on first user gesture (supported on Android/PWA)
+  useEffect(() => {
+    const tryLock = async () => {
+      try {
+        if (window.screen?.orientation?.lock) {
+          await window.screen.orientation.lock('landscape');
+        }
+      } catch {
+        // Fallback CSS auto-rotation keeps the app in landscape automatically with no prompt
+      }
+    };
+    tryLock();
+    const onFirstTouch = () => {
+      if (checkMobilePortrait()) {
+        const el = document.documentElement;
+        if (el.requestFullscreen && !document.fullscreenElement) {
+          el.requestFullscreen().then(tryLock).catch(tryLock);
+        } else {
+          tryLock();
+        }
+      }
+    };
+    window.addEventListener('pointerdown', onFirstTouch, { once: true, passive: true });
+    return () => window.removeEventListener('pointerdown', onFirstTouch);
+  }, []);
 
   // Live simulation stored in ref for smooth 60fps updates; tick triggers lightweight UI re-renders.
   const gameRef = useRef(null);
@@ -103,18 +157,19 @@ export default function App() {
       setLastEarnedStars(0);
       setManualPaused(false);
       setModal(null);
+      setMobileMenuOpen(false);
       setScreen('game');
       forceRender();
     },
     [forceRender]
   );
 
-  // Keep simulation paused whenever manually paused OR a modal is open
+  // Keep simulation paused only when manually paused, a modal is open, or mobile ⋮ drawer is open
   useEffect(() => {
     if (gameRef.current) {
-      gameRef.current.paused = manualPaused || Boolean(modal);
+      gameRef.current.paused = manualPaused || Boolean(modal) || mobileMenuOpen;
     }
-  }, [manualPaused, modal]);
+  }, [manualPaused, modal, mobileMenuOpen]);
 
   // Main requestAnimationFrame game loop (20Hz UI sync, zero churn on save changes)
   useEffect(() => {
@@ -173,7 +228,10 @@ export default function App() {
   // Keyboard shortcuts (Escape closes modal, Space toggles manual pause, M toggles mute)
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key === 'Escape' && modal) setModal(null);
+      if (e.key === 'Escape') {
+        if (modal) setModal(null);
+        else if (mobileMenuOpen) setMobileMenuOpen(false);
+      }
       if (e.key === 'm' || e.key === 'M') {
         setMutedState((prev) => {
           setMuted(!prev);
@@ -187,7 +245,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [modal, screen]);
+  }, [modal, screen, mobileMenuOpen]);
 
   const handleBuyUpgrade = (id) => {
     const def = SHOP_UPGRADES[id];
@@ -220,7 +278,7 @@ export default function App() {
   // --- MAP SCREEN ---
   if (screen === 'map' || !gameRef.current) {
     return (
-      <div className="app-shell">
+      <div className={`app-shell ${isMobilePortrait ? 'auto-landscape' : ''}`}>
         <TitleScreen
           progress={save}
           stars={save.stars}
@@ -256,9 +314,29 @@ export default function App() {
       : { label: 'BRONZE PACE', color: '#f0b27a' };
 
   return (
-    <div className="game-layout">
-      {/* Top HUD */}
+    <div className={`game-layout ${isMobilePortrait ? 'auto-landscape' : ''}`}>
+      {/* Top HUD (Desktop) / Left Vertical Main Bar (Mobile Landscape) */}
       <div className="wood-panel hud-bar">
+        {/* Mobile-only top row inside vertical bar: ⋮ menu (left) + ⏸/▶ Pause-Resume (right) */}
+        <div className="mobile-bar-top">
+          <button
+            className="mobile-bar-icon-btn"
+            aria-label="More menu"
+            title="Goals, Warehouse & Controls"
+            onClick={() => { sfx.click(); setMobileMenuOpen((o) => !o); }}
+          >
+            ⋮
+          </button>
+          <button
+            className="btn-green mobile-bar-pause-btn"
+            aria-label={manualPaused ? 'Resume game' : 'Pause game'}
+            title="Pause / Resume"
+            onClick={() => setManualPaused((p) => !p)}
+          >
+            {manualPaused ? '▶' : '⏸'}
+          </button>
+        </div>
+
         <div className="hud-group animal-buy-group">
           {(st.level.allowedAnimals || []).map((type) => {
             const def = ANIMALS[type];
@@ -280,7 +358,7 @@ export default function App() {
           })}
         </div>
 
-        <div className="hud-group">
+        <div className="hud-group hud-stats-group">
           <div className="money-box">
             <div className="money-label">Cash</div>
             <div className="money-val">{formatMoney(st.money)}</div>
@@ -298,7 +376,7 @@ export default function App() {
           </div>
 
           <button
-            className="btn-green"
+            className="btn-green desktop-hud-util"
             style={{ padding: '7px 10px', fontSize: 12.5 }}
             title="Pause / Resume (Space)"
             onClick={() => setManualPaused((p) => !p)}
@@ -307,7 +385,7 @@ export default function App() {
           </button>
 
           <button
-            className="btn-blue"
+            className="btn-blue desktop-hud-util"
             style={{ padding: '7px 10px', fontSize: 12.5 }}
             title="Blueprint / Recipes"
             onClick={() => { sfx.click(); setModal('blueprint'); }}
@@ -316,7 +394,7 @@ export default function App() {
           </button>
 
           <button
-            className="btn-gold"
+            className="btn-gold desktop-hud-util"
             style={{ padding: '7px 10px', fontSize: 13 }}
             title="Toggle Sound (M)"
             onClick={handleToggleMute}
@@ -325,7 +403,7 @@ export default function App() {
           </button>
 
           <button
-            className="btn-red"
+            className="btn-red desktop-hud-util"
             style={{ padding: '7px 11px', fontSize: 12.5 }}
             onClick={() => { sfx.click(); setManualPaused(false); setModal(null); setScreen('map'); }}
           >
@@ -333,6 +411,82 @@ export default function App() {
           </button>
         </div>
       </div>
+
+      {/* Mobile-only ⋮ drawer containing bottom-bar goals, warehouse chips & utility actions */}
+      {mobileMenuOpen && (
+        <div className="mobile-drawer-backdrop" onClick={() => setMobileMenuOpen(false)}>
+          <div className="wood-panel mobile-menu-drawer" onClick={(e) => e.stopPropagation()}>
+            <div className="mobile-drawer-head">
+              <span style={{ fontSize: 13, fontWeight: 900, color: '#ffe35c' }}>
+                {st.level.isEndless ? '∞ ' : `LV ${st.level.id}: `}{st.level.name}
+              </span>
+              <button className="mobile-drawer-close" onClick={() => setMobileMenuOpen(false)}>×</button>
+            </div>
+
+            <div className="mobile-drawer-section">
+              <div className="mobile-drawer-label">Goals</div>
+              <div className="goals-strip">
+                {st.level.goals.map((g, idx) => {
+                  const prog = getGoalProgress(st, g);
+                  return (
+                    <div key={idx} className={`goal-pill ${prog.done ? 'done' : ''}`}>
+                      {g.type === 'collect' && <ItemIcon id={g.item} size={18} />}
+                      {g.type === 'money' && <span>💰</span>}
+                      {g.type === 'catchBear' && <span>🐻</span>}
+                      <span>
+                        {g.type === 'money' ? formatMoney(prog.current) : prog.current}/
+                        {g.type === 'money' ? formatMoney(prog.target) : prog.target}
+                      </span>
+                      {prog.done && <span>✓</span>}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="mobile-drawer-section">
+              <div className="mobile-drawer-label">Warehouse</div>
+              <div className="storage-strip">
+                {Object.entries(st.warehouse).filter(([, c]) => c > 0).length === 0 ? (
+                  <span style={{ fontSize: 11.5, color: '#ebd2a8', fontWeight: 700 }}>
+                    Warehouse empty
+                  </span>
+                ) : (
+                  Object.entries(st.warehouse)
+                    .filter(([, c]) => c > 0)
+                    .map(([id, c]) => (
+                      <div key={id} className="inv-chip" title={ITEMS[id]?.name}>
+                        <ItemIcon id={id} size={17} />
+                        <span>×{c}</span>
+                      </div>
+                    ))
+                )}
+              </div>
+            </div>
+
+            <div className="mobile-drawer-actions">
+              <button
+                className="btn-blue"
+                onClick={() => { sfx.click(); setMobileMenuOpen(false); setModal('blueprint'); }}
+              >
+                📐 Chains
+              </button>
+              <button
+                className="btn-gold"
+                onClick={handleToggleMute}
+              >
+                {muted ? '🔇 Off' : '🔊 On'}
+              </button>
+              <button
+                className="btn-red"
+                onClick={() => { sfx.click(); setMobileMenuOpen(false); setManualPaused(false); setModal(null); setScreen('map'); }}
+              >
+                Map
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Main Playable Farm Stage */}
       <GameBoard
@@ -349,6 +503,25 @@ export default function App() {
         onOpenPlane={() => { sfx.click(); setModal('plane'); }}
         onOpenWarehouse={() => { sfx.click(); setModal('truck'); }}
       />
+
+      {/* Mobile-only always-visible Goals badge pinned to top-right corner (non-blocking) */}
+      <div className="mobile-goals-hud" aria-label="Level goals">
+        {st.level.goals.map((g, idx) => {
+          const prog = getGoalProgress(st, g);
+          return (
+            <div key={idx} className={`mobile-goal-chip ${prog.done ? 'done' : ''}`}>
+              {g.type === 'collect' && <ItemIcon id={g.item} size={17} />}
+              {g.type === 'money' && <span>💰</span>}
+              {g.type === 'catchBear' && <span>🐻</span>}
+              <span>
+                {g.type === 'money' ? formatMoney(prog.current) : prog.current}/
+                {g.type === 'money' ? formatMoney(prog.target) : prog.target}
+              </span>
+              {prog.done && <span className="mobile-goal-check">✓</span>}
+            </div>
+          );
+        })}
+      </div>
 
       {/* Bottom Bar: Level Goals + Quick Warehouse Chips */}
       <div className="wood-panel bottom-bar">

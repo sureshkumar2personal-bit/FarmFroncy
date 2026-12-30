@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+<defs><linearGradient id="feather_plume" x1="0" y1="1" x2=".8" y2="0"><stop stop-color="#c4fbff"/><stop offset=".48" stop-color="#39d2e6"/><stop offset="1" stop-color="#0091a8"/></linearGradient></defs>
+<path d="M19 111c8-19 14-34 20-51C49 31 70 13 101 13c3 22-2 42-16 58-14 16-35 22-54 31l-12 9Z" fill="url(#feather_plume)" stroke="#004d57" stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M17 113C40 86 63 56 94 22" fill="none" stroke="#fff8df" stroke-width="5" stroke-linecap="round"/>
+<g fill="none" stroke="#e5ffff" stroke-width="2" stroke-linecap="round" opacity=".85"><path d="m33 88-8-2m13-8-9-5m16-4-8-8m17 1-5-10m15 3-1-11m10 6 3-10m-29 46 1 10m12-18 5 10m7-18 8 8m0-21 9 5m-2-21 9 2m-31 41 14-16m-28 3 14-16"/></g></svg>

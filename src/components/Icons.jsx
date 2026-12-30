@@ -2,13 +2,74 @@ import React from 'react';
 import { ChickenRig } from './ChickenRig.jsx';
 import { PigRig } from './PigRig.jsx';
 import { CowRig } from './CowRig.jsx';
+import { CatRig } from './CatRig.jsx';
+import { DogRig } from './DogRig.jsx';
+import { OstrichRig } from './OstrichRig.jsx';
 import { PowderPlantRig } from './PowderPlantRig.jsx';
 import { BakeryRig } from './BakeryRig.jsx';
 import { ConfectioneryRig } from './ConfectioneryRig.jsx';
+import { MeatCutterRig } from './MeatCutterRig.jsx';
+import { SmokehouseRig } from './SmokehouseRig.jsx';
+import { PackingPlantRig } from './PackingPlantRig.jsx';
+import { SeparatorRig } from './SeparatorRig.jsx';
+import { CheeseMillRig } from './CheeseMillRig.jsx';
+import { FanFactoryRig } from './FanFactoryRig.jsx';
+import { HatStudioRig } from './HatStudioRig.jsx';
+import { AtelierRig } from './AtelierRig.jsx';
 
 // Charming, original custom SVG artwork for all animals, bears, products, and props.
 
+// Custom painted item sprite overrides (meadow drops, warehouse crates, Ship products, Chains & Goals).
+const ITEM_IMAGES = {
+  egg: '/assets/items/egg.png',
+  eggPowder: '/assets/items/egg-powder.png',
+  cupcake: '/assets/items/cupcake.png',
+  cake: '/assets/items/cake.png',
+  meat: '/assets/items/meat.png',
+  bacon: '/assets/items/bacon.png',
+  smokedBacon: '/assets/items/smoked-bacon.png',
+  packedMeat: '/assets/items/packed-meat.png',
+  milk: '/assets/items/milk.png',
+  butter: '/assets/items/butter.png',
+  cheese: '/assets/items/cheese.png',
+  feather: '/assets/items/feather.png',
+  fan: '/assets/items/fan.png',
+  featheredHat: '/assets/items/feathered-hat.png',
+  costume: '/assets/items/costume.png',
+  flour: '/assets/items/flour.png',
+  spices: '/assets/items/spices.png',
+  packageBox: '/assets/items/package-box.png',
+  hat: '/assets/items/hat.png',
+  cloth: '/assets/items/cloth.png',
+};
+
+export const BEAR_IMAGES = {
+  panda: '/assets/bears/panda.png',
+  grizzly: '/assets/bears/grizzly.png',
+  blackBear: '/assets/bears/black-bear.png',
+  whiteBear: '/assets/bears/white-bear.png',
+};
+
 export function ItemIcon({ id, size = 28 }) {
+  if (ITEM_IMAGES[id]) {
+    return (
+      <img
+        src={ITEM_IMAGES[id]}
+        alt={id}
+        width={size}
+        height={size}
+        draggable={false}
+        style={{
+          width: size,
+          height: size,
+          objectFit: 'contain',
+          display: 'block',
+          pointerEvents: 'none',
+          filter: 'drop-shadow(0 1.5px 1.5px rgba(0, 0, 0, 0.25))',
+        }}
+      />
+    );
+  }
   switch (id) {
     case 'egg':
       return (
@@ -186,12 +247,46 @@ export function ItemIcon({ id, size = 28 }) {
     case 'blackBear':
     case 'whiteBear':
       return (
-        <svg width={size} height={size} viewBox="0 0 40 40">
-          <BearSprite type={id} inIcon />
-          {/* Cage bars */}
-          <rect x="5" y="7" width="30" height="28" rx="3" fill="none" stroke="#455a64" strokeWidth="2.8" />
-          <path d="M12 7v28M20 7v28M28 7v28" stroke="#607d8b" strokeWidth="2" />
-        </svg>
+        <div
+          style={{
+            position: 'relative',
+            width: size,
+            height: size,
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            pointerEvents: 'none',
+          }}
+        >
+          <img
+            src={BEAR_IMAGES[id]}
+            alt={`Caged ${id}`}
+            width={Math.round(size * 0.88)}
+            height={Math.round(size * 0.88)}
+            draggable={false}
+            style={{
+              width: Math.round(size * 0.88),
+              height: Math.round(size * 0.88),
+              objectFit: 'contain',
+              display: 'block',
+            }}
+          />
+          {/* Crisp dark steel iron cage bars overlay */}
+          <svg
+            width={size}
+            height={size}
+            viewBox="0 0 40 40"
+            style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}
+          >
+            <path d="M16 7.5a4 4 0 0 1 8 0" fill="none" stroke="#37474f" strokeWidth="2.4" strokeLinecap="round" />
+            <rect x="4" y="8" width="32" height="27" rx="3.5" fill="none" stroke="#263238" strokeWidth="3.2" />
+            <rect x="4" y="8" width="32" height="27" rx="3.5" fill="none" stroke="#78909c" strokeWidth="1.4" />
+            <path d="M12 8v27M20 8v27M28 8v27" stroke="#263238" strokeWidth="3.0" />
+            <path d="M12 8v27M20 8v27M28 8v27" stroke="#90a4ae" strokeWidth="1.3" />
+            <path d="M4.5 22h31" stroke="#263238" strokeWidth="2.2" opacity="0.85" />
+            <path d="M4.5 22h31" stroke="#90a4ae" strokeWidth="0.9" opacity="0.8" />
+          </svg>
+        </div>
       );
     default:
       return (
@@ -202,16 +297,29 @@ export function ItemIcon({ id, size = 28 }) {
   }
 }
 
-const ANIMAL_RIGS = {
+export const ANIMAL_RIGS = {
   chicken: ChickenRig,
   pig: PigRig,
   cow: CowRig,
+  cat: CatRig,
+  dog: DogRig,
+  ostrich: OstrichRig,
 };
+
+export const MULTI_DIR_ANIMALS = new Set(['cow']);
 
 export const FACTORY_RIGS = {
   powderPlant: PowderPlantRig,
   bakery: BakeryRig,
   confectionery: ConfectioneryRig,
+  meatCutter: MeatCutterRig,
+  smokehouse: SmokehouseRig,
+  packingPlant: PackingPlantRig,
+  separator: SeparatorRig,
+  cheeseFactory: CheeseMillRig,
+  fanFactory: FanFactoryRig,
+  hatStudio: HatStudioRig,
+  atelier: AtelierRig,
 };
 
 const ANIMAL_IMAGES = {};
@@ -222,7 +330,10 @@ export function AnimalSprite({
   hungry = false,
   animState = 'idle',
   walkPhase = 0,
+  kickPhase = 0,
+  barkPhase = 0,
   producePop = false,
+  dir = 'right',
 }) {
   const s = size;
   const Rig = ANIMAL_RIGS[type];
@@ -233,7 +344,10 @@ export function AnimalSprite({
         hungry={hungry}
         animState={animState}
         walkPhase={walkPhase}
+        kickPhase={kickPhase}
+        barkPhase={barkPhase}
         producePop={producePop}
+        dir={dir}
       />
     );
   }
@@ -338,50 +452,50 @@ export function AnimalSprite({
 }
 
 export function BearSprite({ type, size = 56, inIcon = false }) {
-  const palette = {
-    panda: { body: '#f5f5f5', accent: '#23272e', snout: '#dcdcdc', stroke: '#1b1f24' },
-    grizzly: { body: '#8d5524', accent: '#5a3312', snout: '#c68a53', stroke: '#3c1f09' },
-    blackBear: { body: '#2c2f38', accent: '#181a20', snout: '#5c534a', stroke: '#0f1014' },
-    whiteBear: { body: '#eef5fb', accent: '#cfdbe6', snout: '#dbe7f2', stroke: '#546e7a' },
-  }[type] || { body: '#8d5524', accent: '#5a3312', snout: '#c68a53', stroke: '#3c1f09' };
-
-  const content = (
-    <>
-      {!inIcon && <ellipse cx="30" cy="51" rx="19" ry="6" fill="rgba(0,0,0,0.28)" />}
-      {/* Ears */}
-      <circle cx="19" cy="14" r="6" fill={palette.accent} stroke={palette.stroke} strokeWidth="2.2" />
-      <circle cx="41" cy="14" r="6" fill={palette.accent} stroke={palette.stroke} strokeWidth="2.2" />
-      {/* Body */}
-      <ellipse cx="30" cy="36" rx="18" ry="15" fill={palette.body} stroke={palette.stroke} strokeWidth="2.8" />
-      {type === 'panda' && (
-        <path d="M13 30c5 4 29 4 34 0l-2 10H15z" fill={palette.accent} />
-      )}
-      {/* Head */}
-      <circle cx="30" cy="22" r="13" fill={palette.body} stroke={palette.stroke} strokeWidth="2.6" />
-      {/* Eye patches for panda */}
-      {type === 'panda' && (
-        <>
-          <ellipse cx="24" cy="21" rx="4" ry="3.2" fill={palette.accent} />
-          <ellipse cx="36" cy="21" rx="4" ry="3.2" fill={palette.accent} />
-        </>
-      )}
-      {/* Snout */}
-      <ellipse cx="30" cy="26" rx="6" ry="4.5" fill={palette.snout} />
-      <circle cx="30" cy="24.5" r="2.2" fill="#1c1917" />
-      {/* Fierce eyes */}
-      <circle cx="24.5" cy="20.5" r="1.9" fill={type === 'panda' ? '#fff' : '#1c1917'} />
-      <circle cx="35.5" cy="20.5" r="1.9" fill={type === 'panda' ? '#fff' : '#1c1917'} />
-      <path d="M21 17l5 2M39 17l-5 2" stroke={type === 'panda' ? '#fff' : palette.stroke} strokeWidth="1.8" strokeLinecap="round" />
-    </>
-  );
-
-  if (inIcon) {
-    return <g transform="translate(0, 3) scale(0.66)">{content}</g>;
-  }
+  const src = BEAR_IMAGES[type] || BEAR_IMAGES.grizzly;
   return (
-    <svg width={size} height={size} viewBox="0 0 60 60">
-      {content}
-    </svg>
+    <div
+      style={{
+        position: 'relative',
+        width: size,
+        height: size,
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        pointerEvents: 'none',
+      }}
+    >
+      {!inIcon && (
+        <div
+          style={{
+            position: 'absolute',
+            bottom: Math.round(size * 0.04),
+            left: '50%',
+            width: Math.round(size * 0.72),
+            height: Math.round(size * 0.16),
+            borderRadius: '50%',
+            background: 'rgba(28, 18, 6, 0.32)',
+            transform: 'translateX(-50%)',
+            pointerEvents: 'none',
+          }}
+        />
+      )}
+      <img
+        src={src}
+        alt={type}
+        width={size}
+        height={size}
+        draggable={false}
+        style={{
+          position: 'relative',
+          width: size,
+          height: size,
+          objectFit: 'contain',
+          display: 'block',
+          filter: 'drop-shadow(0 2px 2px rgba(0, 0, 0, 0.24))',
+        }}
+      />
+    </div>
   );
 }
 
@@ -505,35 +619,85 @@ export function WarehouseSprite({ size = 144 }) {
   );
 }
 
-export function StarIcon({ size = 18, filled = true }) {
+export const SHOP_UPGRADE_ICONS = {
+  well: '/assets/ui/well-pump.png',
+  warehouse: '/assets/ui/warehouse.png',
+  truck: '/assets/ui/truck.png',
+  plane: '/assets/ui/plane.png',
+  cage: '/assets/ui/iron-cage.png',
+};
+
+export function ShopUpgradeIcon({ id, size = 34 }) {
+  const src = SHOP_UPGRADE_ICONS[id];
+  if (!src) return null;
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24">
-      <path
-        d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5-4.8-4.6 6.6-.9z"
-        fill={filled ? '#ffd54f' : '#7a6348'}
-        stroke={filled ? '#8f5d00' : '#4a3a26'}
-        strokeWidth="1.6"
-        strokeLinejoin="round"
-      />
-    </svg>
+    <img
+      src={src}
+      alt={id}
+      width={size}
+      height={size}
+      draggable={false}
+      style={{
+        width: size,
+        height: size,
+        objectFit: 'contain',
+        display: 'block',
+        flexShrink: 0,
+        pointerEvents: 'none',
+        filter: 'drop-shadow(0 2px 2px rgba(0, 0, 0, 0.24))',
+      }}
+    />
   );
 }
 
-export function MedalBadge({ medal, size = 24 }) {
-  const colors = {
-    gold: { outer: '#ffd54f', inner: '#f59e0b', stroke: '#78350f', label: 'G' },
-    silver: { outer: '#e2e8f0', inner: '#94a3b8', stroke: '#334155', label: 'S' },
-    bronze: { outer: '#f0b27a', inner: '#b45309', stroke: '#451a03', label: 'B' },
-  }[medal];
-  if (!colors) return null;
+export function StarIcon({ size = 18, filled = true }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 32 32">
-      <path d="M10 3h12l-3 10h-6z" fill="#ef4444" stroke="#7f1d1d" strokeWidth="1.5" />
-      <circle cx="16" cy="20" r="10" fill={colors.outer} stroke={colors.stroke} strokeWidth="2.2" />
-      <circle cx="16" cy="20" r="6.5" fill={colors.inner} />
-      <text x="16" y="24" textAnchor="middle" fontSize="10" fontWeight="900" fill="#fff">
-        {colors.label}
-      </text>
-    </svg>
+    <img
+      src="/assets/ui/star.png"
+      alt={filled ? 'Star' : 'Empty star'}
+      width={size}
+      height={size}
+      draggable={false}
+      style={{
+        width: size,
+        height: size,
+        objectFit: 'contain',
+        display: 'inline-block',
+        verticalAlign: 'middle',
+        pointerEvents: 'none',
+        filter: filled
+          ? 'drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.28))'
+          : 'grayscale(1) brightness(0.62) opacity(0.75)',
+      }}
+    />
+  );
+}
+
+const MEDAL_IMAGES = {
+  gold: '/assets/ui/gold-medal.png',
+  silver: '/assets/ui/silver-medal.png',
+  bronze: '/assets/ui/bronze-medal.png',
+};
+
+export function MedalBadge({ medal, size = 24 }) {
+  const src = MEDAL_IMAGES[medal];
+  if (!src) return null;
+  return (
+    <img
+      src={src}
+      alt={`${medal} medal`}
+      width={size}
+      height={size}
+      draggable={false}
+      style={{
+        width: size,
+        height: size,
+        objectFit: 'contain',
+        display: 'inline-block',
+        verticalAlign: 'middle',
+        pointerEvents: 'none',
+        filter: 'drop-shadow(0 1.5px 1.5px rgba(0, 0, 0, 0.26))',
+      }}
+    />
   );
 }

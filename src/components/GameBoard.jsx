@@ -16,6 +16,8 @@ import {
   PlaneSprite,
   WellSprite,
   WarehouseSprite,
+  ANIMAL_RIGS,
+  MULTI_DIR_ANIMALS,
   FACTORY_RIGS,
 } from './Icons.jsx';
 
@@ -23,6 +25,14 @@ const MILL_CHIMNEY = {
   powderPlant: { left: 32, top: 4 },
   bakery: { left: 29, top: -2 },
   confectionery: { left: 26, top: 4 },
+  meatCutter: { left: 26, top: 6 },
+  smokehouse: { left: 32, top: -3 },
+  packingPlant: { left: 29, top: -4 },
+  separator: { left: 26, top: 4 },
+  cheeseFactory: { left: 32, top: -2 },
+  fanFactory: { left: 41, top: -3 },
+  hatStudio: { left: 30, top: 8 },
+  atelier: { left: 33, top: 1 },
 };
 
 export default function GameBoard({
@@ -39,27 +49,68 @@ export default function GameBoard({
   onOpenPlane,
   onOpenWarehouse,
 }) {
+  const outerRef = useRef(null);
   const frameRef = useRef(null);
-  const [scale, setScale] = useState(1);
+  const [fit, setFit] = useState({ scale: 1, width: 1000, height: 600 });
 
-  // Measure frame and scale the fixed 1000x600 inner coordinate world uniformly.
+  // Measure un-rotated layout size so CSS auto-landscape 90deg rotation never breaks framing or taps!
   useEffect(() => {
-    const el = frameRef.current;
+    const el = outerRef.current;
     if (!el) return;
     const update = () => {
-      const rect = el.getBoundingClientRect();
-      if (rect.width > 0) setScale(rect.width / PLAY_AREA.width);
+      const w = el.clientWidth;
+      const h = el.clientHeight;
+      if (w > 0 && h > 0) {
+        const s = Math.min(w / PLAY_AREA.width, h / PLAY_AREA.height);
+        setFit({
+          scale: s,
+          width: Math.floor(PLAY_AREA.width * s),
+          height: Math.floor(PLAY_AREA.height * s),
+        });
+      }
     };
     update();
     const ro = new ResizeObserver(update);
     ro.observe(el);
-    return () => ro.disconnect();
+    window.addEventListener('resize', update);
+    window.addEventListener('orientationchange', update);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', update);
+      window.removeEventListener('orientationchange', update);
+    };
   }, []);
 
+  const scale = fit.scale;
+
   const handleMeadowClick = (e) => {
-    const rect = frameRef.current.getBoundingClientRect();
-    const x = ((e.clientX - rect.left) / rect.width) * PLAY_AREA.width;
-    const y = ((e.clientY - rect.top) / rect.height) * PLAY_AREA.height;
+    const el = frameRef.current;
+    const rect = el.getBoundingClientRect();
+    const isRotated = Boolean(el.closest('.auto-landscape'));
+    const x = isRotated
+      ? ((e.clientY - rect.top) / rect.height) * PLAY_AREA.width
+      : ((e.clientX - rect.left) / rect.width) * PLAY_AREA.width;
+    const y = isRotated
+      ? ((rect.right - e.clientX) / rect.width) * PLAY_AREA.height
+      : ((e.clientY - rect.top) / rect.height) * PLAY_AREA.height;
+
+    // Smart tap forgiveness: if tapping near any ground item, collect it instead of wasting water on grass!
+    let nearestItem = null;
+    let bestD = 46;
+    for (const it of state.items) {
+      if (it.kicked) continue;
+      const iy = it.y - (it.z || 0);
+      const d = Math.hypot(x - it.x, y - iy);
+      if (d <= bestD) {
+        bestD = d;
+        nearestItem = it;
+      }
+    }
+    if (nearestItem) {
+      onCollectItem(nearestItem.uid);
+      return;
+    }
+
     onWater(x, y);
   };
 
@@ -115,11 +166,13 @@ export default function GameBoard({
   }
 
   return (
-    <div className="stage-outer">
+    <div ref={outerRef} className="stage-outer">
       <div
         ref={frameRef}
         className="stage-frame"
         style={{
+          width: fit.width,
+          height: fit.height,
           transform: `translate(${shakeX}px, ${shakeY}px)`,
         }}
       >
@@ -1111,37 +1164,69 @@ export default function GameBoard({
             );
           })}
 
-          {/* Ground Collectible Items */}
+          {/* Ground Collectible Items (plus flying kicked items arcing cleanly into the store!) */}
           {state.items.map((it) => {
             const def = ITEMS[it.itemId];
-            const blinking = it.life < 6 && Math.floor(it.life * 6) % 2 === 0;
+            const blinking = !it.kicked && it.life < 6 && Math.floor(it.life * 6) % 2 === 0;
+            const shadowScale = Math.max(0.45, 1 - (it.z || 0) / 160);
+            const shadowOpacity = Math.max(0.12, 0.32 - (it.z || 0) / 360);
             return (
-              <button
-                key={it.uid}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onCollectItem(it.uid);
-                }}
-                title={`${def.name} ($${def.sell}) — Click to collect`}
-                style={{
-                  position: 'absolute',
-                  left: it.x,
-                  top: it.y - it.z,
-                  transform: 'translate(-50%, -50%)',
-                  background: it.isImport ? 'rgba(129, 212, 250, 0.55)' : 'rgba(255,255,255,0.28)',
-                  border: it.isImport ? '2px solid #0288d1' : 'none',
-                  borderRadius: 99,
-                  padding: 3,
-                  zIndex: 35,
-                  opacity: blinking ? 0.4 : 1,
-                  filter: 'drop-shadow(0 3px 3px rgba(0,0,0,0.28))',
-                }}
-              >
-                {it.isImport && it.z > 20 && (
-                  <div style={{ fontSize: 16, textAlign: 'center', marginBottom: -8 }}>🪂</div>
+              <React.Fragment key={it.uid}>
+                {it.kicked && (
+                  <div
+                    style={{
+                      position: 'absolute',
+                      left: it.x,
+                      top: it.y + 8,
+                      width: 28,
+                      height: 9,
+                      borderRadius: '50%',
+                      background: 'rgba(30, 18, 6, 0.75)',
+                      opacity: shadowOpacity,
+                      transform: `translate(-50%, -50%) scale(${shadowScale.toFixed(2)})`,
+                      pointerEvents: 'none',
+                      zIndex: 18,
+                    }}
+                  />
                 )}
-                <ItemIcon id={it.itemId} size={def.category === 'bear' ? 38 : 30} />
-              </button>
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onCollectItem(it.uid);
+                  }}
+                  title={`${def.name} ($${def.sell}) — Click to collect`}
+                  style={{
+                    position: 'absolute',
+                    left: it.x,
+                    top: it.y - it.z,
+                    width: def.category === 'bear' ? 58 : 52,
+                    height: def.category === 'bear' ? 58 : 52,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    transform: `translate(-50%, -50%)${it.kicked ? ` rotate(${Math.round(it.kickAngle || 0)}deg) scale(1.06)` : ''}`,
+                    background: it.kicked
+                      ? 'rgba(255, 243, 176, 0.52)'
+                      : it.isImport
+                      ? 'rgba(129, 212, 250, 0.55)'
+                      : 'radial-gradient(circle, rgba(255,255,255,0.52) 0%, rgba(255,255,255,0.22) 55%, rgba(255,255,255,0) 74%)',
+                    border: it.isImport && !it.kicked ? '2px solid #0288d1' : 'none',
+                    borderRadius: 99,
+                    padding: 0,
+                    zIndex: it.kicked ? 42 : 35,
+                    opacity: blinking ? 0.4 : 1,
+                    touchAction: 'manipulation',
+                    filter: it.kicked
+                      ? 'drop-shadow(0 0 6px rgba(255, 224, 102, 0.85)) drop-shadow(0 3px 3px rgba(0,0,0,0.28))'
+                      : 'drop-shadow(0 3px 3px rgba(0,0,0,0.32))',
+                  }}
+                >
+                  {it.isImport && it.z > 20 && !it.kicked && (
+                    <div style={{ fontSize: 16, position: 'absolute', top: -10, left: '50%', transform: 'translateX(-50%)' }}>🪂</div>
+                  )}
+                  <ItemIcon id={it.itemId} size={def.category === 'bear' ? 42 : 34} />
+                </button>
+              </React.Fragment>
             );
           })}
 
@@ -1152,6 +1237,15 @@ export default function GameBoard({
             const zBand = 8 + Math.min(6, Math.max(0, Math.floor(((a.y - m.y) / m.h) * 6)));
             const phase = a.walkPhase || 0;
             const animState = a.stunTimer > 0 ? 'stun' : (a.animState || 'walk');
+            const kickPhase = a.kickTimer > 0 ? Math.max(0, Math.min(1, 1 - a.kickTimer / 0.36)) : 0;
+            const barkPhase = a.barkAnimTimer > 0 ? Math.max(0, Math.min(1, 1 - a.barkAnimTimer / 0.36)) : 0;
+            const dir = a.dir || (a.facing >= 0 ? 'right' : 'left');
+            const turnPop = a.turnTimer > 0 ? Math.sin((a.turnTimer / 0.22) * Math.PI) : 0;
+            const hasMultiDir = MULTI_DIR_ANIMALS.has(a.type);
+            const flipX = hasMultiDir && (dir === 'up' || dir === 'down') ? 1 : a.facing;
+            // Subtle smooth perspective turn glide instead of a harsh bounce pop
+            const turnScaleX = 1 - turnPop * 0.11;
+            const turnScaleY = 1 + turnPop * 0.02;
             const isMoving = animState === 'walk' || animState === 'run';
             const hopAmp = animState === 'run' ? 9 : animState === 'walk' ? 5 : 0;
             const hopY = isMoving ? Math.abs(Math.sin(phase)) * hopAmp : 0;
@@ -1220,16 +1314,25 @@ export default function GameBoard({
                       pointerEvents: 'none',
                     }}
                   />
-                  {/* Outer div flips facing; rigged animals animate their own legs/head/tail, others use stride hop */}
-                  <div style={{ transform: `scaleX(${a.facing})`, opacity: a.stunTimer > 0 ? 0.65 : 1 }}>
-                    {a.type === 'chicken' || a.type === 'pig' || a.type === 'cow' ? (
+                  {/* Outer div flips facing (except vertical front/back views) + smooth squash pulse on turn */}
+                  <div
+                    style={{
+                      transform: `scaleX(${flipX}) scale(${turnScaleX.toFixed(3)}, ${turnScaleY.toFixed(3)})`,
+                      transformOrigin: 'center bottom',
+                      opacity: a.stunTimer > 0 ? 0.65 : 1,
+                    }}
+                  >
+                    {ANIMAL_RIGS[a.type] ? (
                       <AnimalSprite
                         type={a.type}
                         size={def.size}
                         hungry={hungry}
                         animState={animState}
                         walkPhase={phase}
+                        kickPhase={kickPhase}
+                        barkPhase={barkPhase}
                         producePop={a.producePopTimer > 0}
+                        dir={dir}
                       />
                     ) : (
                       <div

@@ -1,9 +1,16 @@
 import React from 'react';
 
-// Articulated pixel-traced pure-vector hen (100% derived from public/assets/animals/chicken.svg).
-// All 5 layers (leftLeg, rightLeg, tail, body, head) are STRICTLY mutually exclusive so there
-// is NEVER a duplicate head or tail during eating/walking, with tiny neck/tail joint caps to
-// prevent gaps when bending!
+// Articulated pixel-traced pure-vector broiler Hen (derived from public/assets/animals/chicken.svg).
+// All 5 layers are strictly mutually exclusive (0 duplicate pixels) with exact #5c4632 contour strokes,
+// grounded classic head-bobbing bird stride, and lively continuous tail wag.
+
+const OUTLINE_COLOR = '#5c4632';
+
+const LEFT_LEG_OUTLINE = 'M41 99h1v1h-1zM42 100h1v1h-1zM50 100h5v1h-5zM56 100h2v1h-2zM43 101h1v1h-1zM50 101h1v1h-1zM55 101h1v1h-1zM43 102h1v1h-1zM50 102h1v1h-1zM44 103h1v1h-1zM50 103h1v1h-1zM44 104h1v1h-1zM51 104h1v1h-1zM45 105h1v1h-1zM51 105h1v1h-1zM45 106h1v1h-1zM52 106h1v1h-1zM46 107h1v1h-1zM52 107h1v1h-1zM46 108h1v1h-1zM53 108h1v1h-1zM47 109h1v1h-1zM53 109h1v1h-1zM47 110h1v1h-1zM54 110h1v1h-1zM47 111h1v1h-1zM54 111h1v1h-1zM48 112h1v1h-1zM55 112h1v1h-1zM48 113h1v1h-1zM56 113h1v1h-1zM47 114h1v1h-1zM57 114h1v1h-1zM46 115h1v1h-1zM58 115h9v1h-9zM46 116h1v1h-1zM67 116h1v1h-1zM45 117h1v1h-1zM67 117h1v1h-1zM46 118h1v1h-1zM67 118h8v1h-8zM46 119h1v1h-1zM75 119h1v1h-1zM45 120h1v1h-1zM70 120h5v1h-5zM45 121h1v1h-1zM51 121h10v1h-10zM71 121h1v1h-1zM46 122h1v1h-1zM48 122h3v1h-3zM61 122h10v1h-10zM47 123h1v1h-1z';
+const RIGHT_LEG_OUTLINE = 'M70 99h1v1h-1zM70 100h1v1h-1zM63 101h1v1h-1zM71 101h1v1h-1zM64 102h1v1h-1zM71 102h1v1h-1zM65 103h1v1h-1zM72 103h1v1h-1zM66 104h1v1h-1zM73 104h1v1h-1zM66 105h1v1h-1zM74 105h1v1h-1zM67 106h1v1h-1zM75 106h1v1h-1zM68 107h1v1h-1zM75 107h1v1h-1zM68 108h1v1h-1zM76 108h1v1h-1zM69 109h1v1h-1zM77 109h1v1h-1zM69 110h1v1h-1zM78 110h1v1h-1zM69 111h1v1h-1zM79 111h1v1h-1zM68 112h2v1h-2zM79 112h3v1h-3zM66 113h2v1h-2zM82 113h11v1h-11zM65 114h1v1h-1zM93 114h1v1h-1zM65 115h1v1h-1zM94 115h1v1h-1zM66 116h2v1h-2zM93 116h2v1h-2zM67 117h1v1h-1zM95 117h1v1h-1zM67 118h1v1h-1zM95 118h1v1h-1zM68 119h21v1h-21zM90 119h1v1h-1zM93 119h2v1h-2zM89 120h1v1h-1zM91 120h2v1h-2z';
+const TAIL_OUTLINE = 'M21 47h1v1h-1zM21 48h1v1h-1zM20 49h1v1h-1zM20 50h1v1h-1zM20 51h1v1h-1zM19 52h1v1h-1zM17 53h3v1h-3zM14 54h3v1h-3zM12 55h2v1h-2zM11 56h1v1h-1zM10 57h1v1h-1zM9 58h1v1h-1zM8 59h1v1h-1zM8 60h1v1h-1zM7 61h1v1h-1zM6 62h1v1h-1zM6 63h1v1h-1zM6 64h1v1h-1zM7 65h1v1h-1zM8 66h1v1h-1zM9 67h1v1h-1zM9 68h1v1h-1zM9 69h1v1h-1zM10 70h1v1h-1zM10 71h1v1h-1zM10 72h1v1h-1zM11 73h7v1h-7zM17 74h1v1h-1zM18 75h1v1h-1zM19 76h5v1h-5z';
+const BODY_OUTLINE = 'M42 31h9v1h-9zM36 32h6v1h-6zM51 32h3v1h-3zM32 33h4v1h-4zM54 33h2v1h-2zM31 34h1v1h-1zM56 34h3v1h-3zM62 34h7v1h-7zM29 35h2v1h-2zM59 35h3v1h-3zM28 36h1v1h-1zM27 37h1v1h-1zM26 38h1v1h-1zM25 39h1v1h-1zM24 40h1v1h-1zM104 40h1v1h-1zM23 41h1v1h-1zM104 41h1v1h-1zM23 42h1v1h-1zM104 42h1v1h-1zM22 43h1v1h-1zM104 43h1v1h-1zM22 44h1v1h-1zM104 44h1v1h-1zM21 45h1v1h-1zM104 45h1v1h-1zM21 46h1v1h-1zM104 46h1v1h-1zM104 47h1v1h-1zM104 48h1v1h-1zM104 49h1v1h-1zM104 50h1v1h-1zM104 51h1v1h-1zM104 52h1v1h-1zM104 53h1v1h-1zM104 54h1v1h-1zM104 55h1v1h-1zM103 56h1v1h-1zM103 57h1v1h-1zM103 58h1v1h-1zM103 59h1v1h-1zM103 60h1v1h-1zM103 61h1v1h-1zM103 62h1v1h-1zM102 63h1v1h-1zM102 64h1v1h-1zM102 65h1v1h-1zM102 66h1v1h-1zM101 67h1v1h-1zM101 68h1v1h-1zM101 69h1v1h-1zM101 70h1v1h-1zM100 71h1v1h-1zM100 72h1v1h-1zM100 73h1v1h-1zM99 74h1v1h-1zM99 75h1v1h-1zM23 76h1v1h-1zM98 76h1v1h-1zM23 77h1v1h-1zM98 77h1v1h-1zM23 78h1v1h-1zM97 78h1v1h-1zM23 79h1v1h-1zM96 79h1v1h-1zM23 80h1v1h-1zM95 80h1v1h-1zM23 81h1v1h-1zM94 81h1v1h-1zM24 82h1v1h-1zM93 82h1v1h-1zM24 83h1v1h-1zM92 83h1v1h-1zM24 84h1v1h-1zM91 84h1v1h-1zM24 85h1v1h-1zM90 85h1v1h-1zM25 86h1v1h-1zM88 86h2v1h-2zM25 87h1v1h-1zM87 87h1v1h-1zM26 88h1v1h-1zM86 88h1v1h-1zM27 89h1v1h-1zM84 89h2v1h-2zM28 90h1v1h-1zM82 90h2v1h-2zM28 91h1v1h-1zM81 91h1v1h-1zM29 92h1v1h-1zM80 92h1v1h-1zM30 93h2v1h-2zM79 93h1v1h-1zM32 94h1v1h-1zM78 94h1v1h-1zM33 95h1v1h-1zM77 95h1v1h-1zM34 96h2v1h-2zM76 96h1v1h-1zM36 97h1v1h-1zM76 97h1v1h-1zM37 98h2v1h-2zM74 98h2v1h-2zM39 99h3v1h-3zM70 99h4v1h-4zM58 100h2v1h-2zM60 101h3v1h-3z';
+const HEAD_OUTLINE = 'M103 1h3v1h-3zM102 2h1v1h-1zM106 2h3v1h-3zM101 3h1v1h-1zM109 3h1v1h-1zM100 4h1v1h-1zM109 4h1v1h-1zM99 5h1v1h-1zM110 5h1v1h-1zM99 6h1v1h-1zM111 6h1v1h-1zM99 7h1v1h-1zM111 7h1v1h-1zM98 8h2v1h-2zM112 8h1v1h-1zM95 9h3v1h-3zM112 9h1v1h-1zM93 10h2v1h-2zM113 10h1v1h-1zM91 11h2v1h-2zM113 11h1v1h-1zM89 12h2v1h-2zM113 12h1v1h-1zM88 13h1v1h-1zM113 13h1v1h-1zM87 14h1v1h-1zM114 14h1v1h-1zM86 15h1v1h-1zM114 15h1v1h-1zM85 16h1v1h-1zM114 16h1v1h-1zM84 17h1v1h-1zM115 17h1v1h-1zM83 18h1v1h-1zM115 18h1v1h-1zM82 19h1v1h-1zM116 19h1v1h-1zM81 20h1v1h-1zM117 20h1v1h-1zM80 21h1v1h-1zM117 21h1v1h-1zM80 22h1v1h-1zM117 22h1v1h-1zM79 23h1v1h-1zM117 23h1v1h-1zM78 24h1v1h-1zM111 24h6v1h-6zM78 25h1v1h-1zM112 25h1v1h-1zM77 26h1v1h-1zM111 26h1v1h-1zM76 27h1v1h-1zM110 27h1v1h-1zM75 28h1v1h-1zM109 28h1v1h-1zM74 29h1v1h-1zM108 29h1v1h-1zM74 30h1v1h-1zM105 30h3v1h-3zM73 31h1v1h-1zM104 31h1v1h-1zM104 32h1v1h-1zM103 33h1v1h-1zM103 34h1v1h-1zM103 35h1v1h-1zM104 36h1v1h-1zM104 37h1v1h-1zM104 38h1v1h-1zM104 39h1v1h-1z';
 
 const LEFT_LEG = (
   <>
@@ -137,7 +144,7 @@ const HEAD = (
 );
 
 export function ChickenRig({
-  size = 48,
+  size = 54,
   hungry = false,
   animState = 'idle',
   walkPhase = 0,
@@ -148,24 +155,18 @@ export function ChickenRig({
   const isEat = animState === 'eat';
   const isIdle = animState === 'idle';
 
-  // Alternating bipedal leg stride (180° out of phase)
-  const legAmp = isRun ? 26 : 19;
-  const stride = isMoving ? Math.sin(walkPhase) : 0;
-  const leftLegRot = stride * legAmp;
-  const rightLegRot = -stride * legAmp;
-  const leftLegLift = isMoving ? Math.max(0, Math.cos(walkPhase)) * (isRun ? 6 : 4) : 0;
-  const rightLegLift = isMoving ? Math.max(0, -Math.cos(walkPhase)) * (isRun ? 6 : 4) : 0;
+  const s = isMoving ? Math.sin(walkPhase) : 0;
+  const c = isMoving ? Math.cos(walkPhase) : 0;
+  const legAmp = isRun ? 24 : 16;
 
-  // Bird body bounce (twice per stride) + slight pitch (gentle dip forward while eating)
-  const bodyBob = isMoving ? Math.abs(Math.sin(walkPhase)) * (isRun ? 4.5 : 2.5) : 0;
-  const bodyTilt = isMoving ? Math.sin(walkPhase) * (isRun ? 3.2 : 1.6) : 0;
-
-  // Classic chicken head-bob forward/back while walking
-  const headBobRot = isMoving ? Math.sin(walkPhase * 2) * (isRun ? 6 : 4) : 0;
-  const headBobX = isMoving ? Math.cos(walkPhase * 2) * (isRun ? 2 : 1.2) : 0;
-
-  // Tail wag synced to stride
-  const tailRot = isMoving ? Math.sin(walkPhase * 2 + 0.5) * (isRun ? 9 : 5.5) : 0;
+  // Classic realistic chicken gait: crisp alternating legs + counter-phase forward head thrust!
+  const leftLegRot = isMoving ? s * legAmp : 0;
+  const rightLegRot = isMoving ? -s * legAmp : 0;
+  const bodyBob = isMoving ? Math.abs(s) * (isRun ? 2.2 : 1.1) : 0;
+  const bodyTilt = isMoving ? c * (isRun ? 2.8 : 1.5) : 0;
+  const headBobX = isMoving ? Math.max(0, Math.sin(walkPhase * 2)) * (isRun ? 3.2 : 2.1) : 0;
+  const headBobRot = isMoving ? Math.sin(walkPhase * 2 - 0.5) * (isRun ? 7 : 4.2) : 0;
+  const tailRot = isMoving ? Math.sin(walkPhase * 2.2) * (isRun ? 10 : 6.5) : 0;
 
   const filter = hungry
     ? 'drop-shadow(0 0 4px rgba(211, 47, 47, 0.9)) drop-shadow(0 2px 2px rgba(0, 0, 0, 0.25))'
@@ -175,8 +176,8 @@ export function ChickenRig({
     <svg
       width={size}
       height={size}
-      viewBox="0 -4 125 130"
-      shapeRendering="crispEdges"
+      viewBox="-1 -4 128 131"
+      shapeRendering="geometricPrecision"
       role="img"
       aria-label="Chicken"
       style={{
@@ -192,27 +193,23 @@ export function ChickenRig({
         transformOrigin: '62px 118px',
       }}
     >
-      {/* Left / back leg */}
-      <g
-        style={{
-          transform: `translateY(${-leftLegLift.toFixed(1)}px) rotate(${leftLegRot.toFixed(1)}deg)`,
-          transformOrigin: '49px 99px',
-        }}
-      >
-        {LEFT_LEG}
+      {/* Left / back leg (stays grounded at hip socket with exact contour stroke) */}
+      <g style={{ transform: `rotate(${leftLegRot.toFixed(1)}deg)`, transformOrigin: '49px 98px' }}>
+        <g shapeRendering="crispEdges">
+          <path fill={OUTLINE_COLOR} d={LEFT_LEG_OUTLINE} opacity="0.72" />
+          {LEFT_LEG}
+        </g>
       </g>
 
       {/* Right / front leg */}
-      <g
-        style={{
-          transform: `translateY(${-rightLegLift.toFixed(1)}px) rotate(${rightLegRot.toFixed(1)}deg)`,
-          transformOrigin: '69px 99px',
-        }}
-      >
-        {RIGHT_LEG}
+      <g style={{ transform: `rotate(${rightLegRot.toFixed(1)}deg)`, transformOrigin: '69px 98px' }}>
+        <g shapeRendering="crispEdges">
+          <path fill={OUTLINE_COLOR} d={RIGHT_LEG_OUTLINE} opacity="0.72" />
+          {RIGHT_LEG}
+        </g>
       </g>
 
-      {/* Body + Tail + Head (single cohesive silhouette — dips slightly when pecking) */}
+      {/* Body + Tail + Head (single cohesive silhouette) */}
       <g
         className={isEat ? 'hen-body-eat' : undefined}
         style={{
@@ -222,20 +219,26 @@ export function ChickenRig({
           transformOrigin: '60px 88px',
         }}
       >
-        {/* Soft rounded joint caps inside body seams (prevents gaps during wag/peck) */}
         <ellipse cx="25" cy="63" rx="7" ry="13" fill="#e8dccb" />
         <ellipse cx="89" cy="37" rx="15" ry="12" fill="#efe4d2" />
 
         <g
+          className={!isMoving ? (isEat ? 'hen-tail-eat' : 'hen-tail-idle') : undefined}
           style={{
-            transform: `rotate(${tailRot.toFixed(1)}deg)`,
+            transform: isMoving ? `rotate(${tailRot.toFixed(1)}deg)` : undefined,
             transformOrigin: '24px 63px',
           }}
         >
-          {TAIL}
+          <g shapeRendering="crispEdges">
+            <path fill={OUTLINE_COLOR} d={TAIL_OUTLINE} opacity="0.72" />
+            {TAIL}
+          </g>
         </g>
 
-        <g>{BODY}</g>
+        <g shapeRendering="crispEdges">
+          <path fill={OUTLINE_COLOR} d={BODY_OUTLINE} opacity="0.72" />
+          {BODY}
+        </g>
 
         <g
           className={isEat ? 'hen-head-peck' : undefined}
@@ -246,7 +249,10 @@ export function ChickenRig({
             transformOrigin: '88px 36px',
           }}
         >
-          {HEAD}
+          <g shapeRendering="crispEdges">
+            <path fill={OUTLINE_COLOR} d={HEAD_OUTLINE} opacity="0.72" />
+            {HEAD}
+          </g>
         </g>
       </g>
     </svg>

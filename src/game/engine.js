@@ -134,6 +134,10 @@ function spawnAnimalObj(type, meadow) {
     tx: x,
     ty: y,
     facing: Math.random() > 0.5 ? 1 : -1,
+    dir: Math.random() > 0.5 ? 'right' : 'left', // 'left' | 'right' | 'up' | 'down'
+    turnTimer: 0,
+    vx: 0,
+    vy: 0,
     hunger: def.role === 'producer' ? 92 + Math.random() * 8 : 100,
     produceTimer: def.produceInterval ? def.produceInterval * (0.55 + Math.random() * 0.4) : 0,
     wanderTimer: 1 + Math.random() * 2,
@@ -323,7 +327,9 @@ export function buyAnimal(state, type) {
   addFloat(state, animal.x, animal.y - 26, `-$${def.cost} ${def.name}`, '#fff59d');
 }
 
-export function collectItem(state, itemUid, fromCat = false) {
+const WAREHOUSE_TARGET = { x: 500, y: 526 };
+
+export function collectItem(state, itemUid, fromCat = false, atWarehouse = false) {
   if (state.status !== 'playing' || state.paused) return false;
   const idx = state.items.findIndex((it) => it.uid === itemUid);
   if (idx === -1) return false;
@@ -341,8 +347,34 @@ export function collectItem(state, itemUid, fromCat = false) {
   state.warehouse[item.itemId] = (state.warehouse[item.itemId] || 0) + 1;
   state.stats.collected[item.itemId] = (state.stats.collected[item.itemId] || 0) + 1;
   sfx.collect();
-  addFloat(state, item.x, item.y - 18, `+1 ${def.name}`, '#b9f6ca');
+  const fx = atWarehouse ? WAREHOUSE_TARGET.x : item.x;
+  const fy = atWarehouse ? WAREHOUSE_TARGET.y - 28 : item.y - 18;
+  addFloat(state, fx, fy, `+1 ${def.name}`, '#b9f6ca');
   return true;
+}
+
+function kickItemToStore(state, item, kicker) {
+  const dx = WAREHOUSE_TARGET.x - item.x;
+  const dy = WAREHOUSE_TARGET.y - item.y;
+  const dist = Math.hypot(dx, dy);
+  item.kicked = true;
+  item.kickStartX = item.x;
+  item.kickStartY = item.y;
+  item.kickStartZ = item.z || 0;
+  item.kickTargetX = WAREHOUSE_TARGET.x + (Math.random() - 0.5) * 26;
+  item.kickTargetY = WAREHOUSE_TARGET.y;
+  item.kickElapsed = 0;
+  item.kickDuration = Math.max(0.4, Math.min(0.72, dist / 460));
+  item.kickArcHeight = Math.max(46, Math.min(96, dist * 0.28));
+  item.kickSpinDir = dx >= 0 ? 1 : -1;
+  item.kickAngle = 0;
+  kicker.facing = dx >= 0 ? 1 : -1;
+  kicker.kickTimer = 0.36;
+  kicker.kickCooldown = 0.44;
+  kicker.animState = 'kick';
+  sfx.kick();
+  addPuff(state, item.x - kicker.facing * 6, item.y + 6, 'rgba(255, 241, 180, 0.92)', 10);
+  addFloat(state, item.x, item.y - 24, 'Kick!', '#ffe082');
 }
 
 export function clickBear(state, bearUid, powerMultiplier = 1) {
@@ -598,9 +630,32 @@ export function stepGame(state, rawDt) {
     }
   }
 
-  // Update ground items (bounce + expiry)
+  // Update ground items (kicked parabolic flight into store, bounce + expiry)
   for (let i = state.items.length - 1; i >= 0; i--) {
     const it = state.items[i];
+    if (it.kicked) {
+      it.kickElapsed += dt;
+      const u = Math.min(1, it.kickElapsed / it.kickDuration);
+      const ease = 1 - Math.pow(1 - u, 1.35);
+      it.x = it.kickStartX + (it.kickTargetX - it.kickStartX) * ease;
+      it.y = it.kickStartY + (it.kickTargetY - it.kickStartY) * ease;
+      it.z = (it.kickStartZ || 0) * (1 - u) + 4 * it.kickArcHeight * u * (1 - u);
+      it.kickAngle = (it.kickAngle || 0) + dt * 680 * (it.kickSpinDir || 1);
+      if (u >= 1) {
+        const stored = collectItem(state, it.uid, true, true);
+        if (!stored) {
+          // Warehouse filled mid-flight: bounce item safely back onto meadow near the store
+          it.kicked = false;
+          it.kickAngle = 0;
+          it.x = Math.max(m.x + 36, Math.min(m.x + m.w - 36, WAREHOUSE_TARGET.x + (Math.random() - 0.5) * 110));
+          it.y = m.y + m.h - 24;
+          it.z = 16;
+          it.vy = -85;
+          addFloat(state, WAREHOUSE_TARGET.x, WAREHOUSE_TARGET.y - 28, 'Warehouse Full!', '#ff8a80');
+        }
+      }
+      continue;
+    }
     if (it.z > 0 || it.vy < 0) {
       it.vy += 260 * dt;
       it.z -= it.vy * dt;
@@ -799,6 +854,7 @@ export function stepGame(state, rawDt) {
     const def = ANIMALS[a.type];
     if (a.producePopTimer > 0) a.producePopTimer = Math.max(0, a.producePopTimer - dt);
     if (a.stepDustTimer > 0) a.stepDustTimer = Math.max(0, a.stepDustTimer - dt);
+    if (a.turnTimer > 0) a.turnTimer = Math.max(0, a.turnTimer - dt);
     if (a.stunTimer > 0) {
       a.stunTimer = Math.max(0, a.stunTimer - dt);
       a.animState = 'stun';
@@ -807,10 +863,24 @@ export function stepGame(state, rawDt) {
 
     let isRunning = false;
 
-    // Cat AI: collect nearest ground item
+    // Cat AI: dash to nearest un-kicked ground item and kick it into the store!
     if (def.role === 'helper') {
+      if (a.kickCooldown > 0) a.kickCooldown = Math.max(0, a.kickCooldown - dt);
+      if (a.kickTimer > 0) {
+        a.kickTimer = Math.max(0, a.kickTimer - dt);
+        a.vx = (a.vx || 0) * Math.max(0, 1 - dt * 14);
+        a.vy = (a.vy || 0) * Math.max(0, 1 - dt * 14);
+        a.animState = 'kick';
+        continue;
+      }
       const used = getWarehouseUsed(state.warehouse);
-      const valid = state.items.filter((it) => used + ITEMS[it.itemId].size <= state.warehouseCap);
+      const pendingSize = state.items.reduce(
+        (sum, it) => sum + (it.kicked ? (ITEMS[it.itemId]?.size || 0) : 0),
+        0
+      );
+      const valid = state.items.filter(
+        (it) => !it.kicked && used + pendingSize + ITEMS[it.itemId].size <= state.warehouseCap
+      );
       if (valid.length > 0) {
         let nearest = valid[0];
         let bestD = Math.hypot(nearest.x - a.x, nearest.y - a.y);
@@ -821,11 +891,16 @@ export function stepGame(state, rawDt) {
             nearest = it;
           }
         }
-        a.tx = nearest.x;
-        a.ty = nearest.y;
+        // Stand slightly behind the product relative to the store so the kick visually punts it shed-ward
+        const toStoreX = WAREHOUSE_TARGET.x - nearest.x;
+        const toStoreY = WAREHOUSE_TARGET.y - nearest.y;
+        const toStoreLen = Math.hypot(toStoreX, toStoreY) || 1;
+        a.tx = nearest.x - (toStoreX / toStoreLen) * 14;
+        a.ty = nearest.y - (toStoreY / toStoreLen) * 8;
         isRunning = true;
-        if (bestD < 26) {
-          collectItem(state, nearest.uid, true);
+        if (bestD < 34 && !(a.kickCooldown > 0)) {
+          kickItemToStore(state, nearest, a);
+          continue;
         }
       } else {
         a.wanderTimer -= dt;
@@ -838,6 +913,13 @@ export function stepGame(state, rawDt) {
     } else if (def.role === 'guard') {
       // Dog AI: chase and bark at bears to help cage them!
       a.barkCooldown = Math.max(0, a.barkCooldown - dt);
+      if (a.barkAnimTimer > 0) {
+        a.barkAnimTimer = Math.max(0, a.barkAnimTimer - dt);
+        a.vx = (a.vx || 0) * Math.max(0, 1 - dt * 12);
+        a.vy = (a.vy || 0) * Math.max(0, 1 - dt * 12);
+        a.animState = 'bark';
+        continue;
+      }
       const activeBears = state.bears.filter((b) => b.state === 'roaming');
       if (activeBears.length > 0) {
         const target = activeBears[0];
@@ -846,8 +928,12 @@ export function stepGame(state, rawDt) {
         isRunning = true;
         if (Math.hypot(target.x - a.x, target.y - a.y) < 42 && a.barkCooldown <= 0) {
           a.barkCooldown = 1.15;
+          a.barkAnimTimer = 0.36;
+          a.facing = target.x >= a.x ? 1 : -1;
+          a.animState = 'bark';
           clickBear(state, target.uid, 1.1);
           addFloat(state, a.x, a.y - 26, 'Woof!', '#ffe082');
+          continue;
         }
       } else {
         a.wanderTimer -= dt;
@@ -869,6 +955,8 @@ export function stepGame(state, rawDt) {
 
       if (a.eatTimer > 0) {
         a.eatTimer -= dt;
+        a.vx = (a.vx || 0) * Math.max(0, 1 - dt * 10);
+        a.vy = (a.vy || 0) * Math.max(0, 1 - dt * 10);
         a.animState = 'eat';
         if (a.stepDustTimer <= 0) {
           a.stepDustTimer = 0.22;
@@ -939,19 +1027,63 @@ export function stepGame(state, rawDt) {
       }
     }
 
-    // Move toward target with realistic walking / running stride phases
+    // Smooth steering toward target: species-weighted acceleration, curved arcs,
+    // gentle deceleration on arrival, and speed-matched stride phase (zero foot-sliding!).
     const dx = a.tx - a.x;
     const dy = a.ty - a.y;
     const dist = Math.hypot(dx, dy);
+    const spdMult = isRunning ? (a.hunger < 30 ? 1.42 : 1.18) : 1;
+    const maxSpd = def.speed * spdMult;
+    // Heavy animals (cow/pig) steer gracefully along wider arcs; agile animals (cat/dog/chicken) pivot briskly
+    const steerRate =
+      a.type === 'cow' ? 4.2 : a.type === 'pig' ? 5.8 : a.type === 'chicken' ? 7.6 : 9.4;
+
+    let desiredVx = 0;
+    let desiredVy = 0;
     if (dist > 6) {
-      const spdMult = isRunning ? (a.hunger < 30 ? 1.45 : 1.2) : 1;
-      const spd = def.speed * spdMult;
-      a.x += (dx / dist) * spd * dt;
-      a.y += (dy / dist) * spd * dt;
-      if (Math.abs(dx) > 2) a.facing = dx >= 0 ? 1 : -1;
-      a.animState = isRunning ? 'run' : 'walk';
-      a.walkPhase += dt * (isRunning ? 16.5 : 10.2) * (0.85 + Math.min(0.45, spd / 120));
-      if (isRunning && a.stepDustTimer <= 0) {
+      const slowFactor = dist < 34 ? Math.max(0.32, dist / 34) : 1;
+      desiredVx = (dx / dist) * maxSpd * slowFactor;
+      desiredVy = (dy / dist) * maxSpd * slowFactor;
+    }
+
+    const blend = Math.min(1, steerRate * dt);
+    a.vx = (a.vx || 0) + (desiredVx - (a.vx || 0)) * blend;
+    a.vy = (a.vy || 0) + (desiredVy - (a.vy || 0)) * blend;
+
+    const curSpd = Math.hypot(a.vx, a.vy);
+    if (curSpd > 3.5 || dist > 6) {
+      a.x += a.vx * dt;
+      a.y += a.vy * dt;
+
+      // Drive facing & 4-dir state from actual smoothed velocity (no instant snapping!)
+      const absVx = Math.abs(a.vx);
+      const absVy = Math.abs(a.vy);
+      const prevDir = a.dir || (a.facing >= 0 ? 'right' : 'left');
+      let nextDir = prevDir;
+      const isCurrentlyVert = prevDir === 'up' || prevDir === 'down';
+      const vertDominates = isCurrentlyVert ? absVy > absVx * 0.72 : absVy > absVx * 1.24;
+      if (absVx + absVy > 6) {
+        if (vertDominates) {
+          nextDir = a.vy < 0 ? 'up' : 'down';
+        } else if (absVx > 2.5) {
+          nextDir = a.vx >= 0 ? 'right' : 'left';
+        }
+      }
+      if (nextDir !== prevDir) {
+        a.dir = nextDir;
+        a.turnTimer = 0.22;
+      }
+      if (nextDir === 'left') a.facing = -1;
+      else if (nextDir === 'right') a.facing = 1;
+      else if (absVx > 8) a.facing = a.vx >= 0 ? 1 : -1;
+
+      a.animState = isRunning && curSpd > def.speed * 0.85 ? 'run' : curSpd > 6 ? 'walk' : 'idle';
+      // Stride cadence locked directly to real ground speed so hooves/paws match travel distance
+      const strideFactor =
+        a.type === 'chicken' ? 0.31 : a.type === 'cat' ? 0.21 : a.type === 'pig' ? 0.27 : 0.24;
+      a.walkPhase += dt * Math.max(0, curSpd * strideFactor);
+
+      if (isRunning && curSpd > def.speed * 0.88 && a.stepDustTimer <= 0) {
         a.stepDustTimer = 0.16;
         addPuff(
           state,
@@ -962,6 +1094,8 @@ export function stepGame(state, rawDt) {
         );
       }
     } else {
+      a.vx = 0;
+      a.vy = 0;
       a.animState = 'idle';
     }
     a.x = Math.max(m.x + 24, Math.min(m.x + m.w - 24, a.x));

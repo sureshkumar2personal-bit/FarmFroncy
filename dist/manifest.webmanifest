@@ -1,0 +1,9 @@
+{
+  "name": "Farm Frency 2",
+  "short_name": "FarmFrency2",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#4a8c28",
+  "theme_color": "#4a2a12"
+}
