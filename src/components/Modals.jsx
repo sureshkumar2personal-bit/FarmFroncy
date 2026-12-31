@@ -11,10 +11,11 @@ import {
 } from '../game/data.js';
 import {
   getShopStats,
+  getWarehouseUsed,
   getAnimalSellPrice,
   getAnimalCargoSize,
 } from '../game/engine.js';
-import { AnimalSprite, ItemIcon, BearSprite, StarIcon, MedalBadge, TruckSprite, PlaneSprite, ShopUpgradeIcon } from './Icons.jsx';
+import { AnimalSprite, ItemIcon, BearSprite, StarIcon, MedalBadge, TruckSprite, PlaneSprite, WarehouseSprite, ShopUpgradeIcon, UpgradeBar, BuyButton } from './Icons.jsx';
 
 function Backdrop({ onClose, children, wide = false }) {
   const openedAtRef = React.useRef(Date.now());
@@ -114,7 +115,43 @@ function ShipTablePanel({ title, rows, emptyRows = 10, onShipOne, onShipAll, dis
   );
 }
 
-export function TruckModal({ state, onSend, onClose }) {
+// Level, now/next stats and the cash upgrade for the truck or warehouse, sized to share a window header
+function CashUpgradeStrip({ id, level, money, onUpgrade }) {
+  const def = SHOP_UPGRADES[id];
+  const isMax = level >= def.maxLevel;
+  const cost = isMax ? null : def.upgradeCosts?.[level];
+  const canBuy = cost != null && Boolean(onUpgrade) && money >= cost;
+  return (
+    <div className="upg-strip">
+      <div className="upg-strip-level">
+        <span>Lv {level}/{def.maxLevel}</span>
+        <UpgradeBar level={level} maxLevel={def.maxLevel} />
+        <span className="upg-strip-cash">Cash {formatMoney(money)}</span>
+      </div>
+      <div className="upg-strip-stats">
+        <div>Now: {formatUpgradeStat(id, def.stats[level - 1])}</div>
+        {!isMax && <div className="upg-strip-next">Next: {formatUpgradeStat(id, def.stats[level])}</div>}
+      </div>
+      {isMax ? (
+        <span className="upg-max">MAX</span>
+      ) : (
+        cost != null && onUpgrade && (
+          <BuyButton
+            className="upg-buy"
+            canBuy={canBuy}
+            onBuy={onUpgrade}
+            title={canBuy ? `Upgrade to Lv ${level + 1} for this level` : `Needs ${formatMoney(cost)}`}
+          >
+            🔨 Upgrade {formatMoney(cost)}
+          </BuyButton>
+        )
+      )}
+    </div>
+  );
+}
+
+export function TruckModal({ state, onSend, onClose, truckLevel, money = state.money, onUpgradeTruck }) {
+  const level = truckLevel ?? state.upgrades.truck ?? 1;
   const truckStats = getShopStats(state.upgrades, 'truck');
   const truckBusy = state.truck.status !== 'idle';
   const [cargo, setCargo] = useState({});
@@ -302,8 +339,9 @@ export function TruckModal({ state, onSend, onClose }) {
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="ship-scroll" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-header" style={{ marginBottom: 8, paddingBottom: 6 }}>
+        <div className="modal-header upg-header" style={{ marginBottom: 8, paddingBottom: 6 }}>
           <h2 className="ship-title" style={{ margin: 0 }}>Ship products</h2>
+          <CashUpgradeStrip id="truck" level={level} money={money} onUpgrade={onUpgradeTruck} />
           <button className="icon-close" onClick={onClose} aria-label="Close">×</button>
         </div>
 
@@ -367,7 +405,7 @@ export function TruckModal({ state, onSend, onClose }) {
                 )}
               </div>
 
-              <TruckSprite size={108} facing={1} />
+              <TruckSprite size={108} facing={1} level={level} />
 
               <div className="ship-total-bar">
                 <CoinDot size={18} />
@@ -402,6 +440,64 @@ export function TruckModal({ state, onSend, onClose }) {
           >
             Send 🚚
           </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export { TruckModal as ShipModal };
+
+export function WarehouseModal({ state, warehouseLevel, money = state.money, onUpgradeWarehouse, onClose, onOpenTruck }) {
+  const level = warehouseLevel ?? state.upgrades.warehouse ?? 1;
+  const used = getWarehouseUsed(state.warehouse);
+  const cap = state.warehouseCap;
+  const stock = Object.entries(state.warehouse).filter(([id, c]) => ITEMS[id] && c > 0);
+  const openedAt = React.useRef(performance.now());
+  // The second tap of a double tap on the store must not close or leave the window it just opened
+  const settled = (fn) => () => {
+    if (performance.now() - openedAt.current > 350) fn();
+  };
+  return (
+    <div className="modal-backdrop" onClick={settled(onClose)}>
+      <div className="ship-scroll" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-header upg-header" style={{ marginBottom: 8, paddingBottom: 6 }}>
+          <h2 className="ship-title" style={{ margin: 0 }}>Warehouse</h2>
+          <CashUpgradeStrip id="warehouse" level={level} money={money} onUpgrade={onUpgradeWarehouse} />
+          <button className="icon-close" onClick={onClose} aria-label="Close">×</button>
+        </div>
+
+        <div className="store-body">
+          <div className="store-side">
+            <WarehouseSprite size={150} level={level} />
+            <div className={`store-meter${used >= cap ? ' is-full' : ''}`}>
+              <i style={{ transform: `scaleX(${cap > 0 ? Math.min(1, used / cap) : 0})` }} />
+              <span>{used}/{cap} slots used</span>
+            </div>
+          </div>
+          <div className="store-stock" aria-label="Stored goods">
+            {stock.length === 0 ? (
+              <span className="ship-tray-hint">Nothing stored yet. Tap goods on the farm to collect them.</span>
+            ) : (
+              stock.map(([id, c]) => (
+                <div key={id} className="store-chip" title={ITEMS[id].name}>
+                  <ItemIcon id={id} size={28} />
+                  <span>×{c}</span>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+
+        <div className="ship-footer">
+          <button className="btn-red" style={{ minWidth: 96, minHeight: 40, padding: '8px 18px', fontSize: 13.5, borderRadius: 99 }} onClick={onClose}>
+            Close
+          </button>
+          {onOpenTruck && (
+            <button className="btn-green" style={{ minWidth: 150, minHeight: 40, padding: '8px 20px', fontSize: 14, borderRadius: 99 }} onClick={settled(onOpenTruck)}>
+              Ship products 🚚
+            </button>
+          )}
         </div>
       </div>
     </div>
@@ -511,6 +607,10 @@ export function ShopModal({ stars, upgrades, onBuyUpgrade, onClose }) {
         </div>
       </div>
 
+      <p className="shop-note">
+        ★ Star upgrades are <b>permanent</b>: every new level starts with them.
+      </p>
+
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
         {Object.values(SHOP_UPGRADES).map((u) => {
           const cur = upgrades[u.id] || 1;
@@ -551,29 +651,22 @@ export function ShopModal({ stars, upgrades, onBuyUpgrade, onClose }) {
                     <div style={{ color: '#1565c0', marginTop: 2 }}>Next: {nextStat}</div>
                   )}
                 </div>
-                <div style={{ display: 'flex', gap: 4, marginTop: 8 }}>
-                  {Array.from({ length: u.maxLevel }, (_, i) => (
-                    <div
-                      key={i}
-                      style={{
-                        flex: 1,
-                        height: 8,
-                        borderRadius: 99,
-                        background: i < cur ? '#4caf50' : '#e0d3bd',
-                      }}
-                    />
-                  ))}
-                </div>
+                <UpgradeBar level={cur} maxLevel={u.maxLevel} />
+                {u.upgradeCosts && (
+                  <div className="shop-steps">
+                    <b>3 upgrades, Lv 1 to Lv 4.</b> Permanent here; cash upgrades on the farm last one level only.
+                  </div>
+                )}
               </div>
 
-              <button
+              <BuyButton
                 className={isMax ? 'btn-green' : 'btn-gold'}
-                style={{ width: '100%', padding: '7px 10px', fontSize: 13 }}
-                disabled={isMax || stars < cost}
-                onClick={() => onBuyUpgrade(u.id)}
+                style={{ width: '100%', minHeight: 40, padding: '7px 10px', fontSize: 13 }}
+                canBuy={!isMax && stars >= cost}
+                onBuy={() => onBuyUpgrade(u.id)}
               >
                 {isMax ? 'MAXED!' : `Upgrade · ${cost} ★`}
-              </button>
+              </BuyButton>
             </div>
           );
         })}

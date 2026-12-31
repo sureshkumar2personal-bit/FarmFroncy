@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { ChickenRig } from './ChickenRig.jsx';
 import { PigRig } from './PigRig.jsx';
 import { CowRig } from './CowRig.jsx';
@@ -610,7 +610,132 @@ export function BearSprite({
   );
 }
 
-export function TruckSprite({ size = 82, facing = 1, driving = false }) {
+// Tier trim, drawn in each sprite's own image coordinates so it moves, bounces and mirrors with it.
+const TRIM_LINE = '#4a2a10';
+const STAR_PATH = 'M0 -1 L.26 -.36 .95 -.31 .42 .14 .59 .81 0 .44 -.59 .81 -.42 .14 -.95 -.31 -.26 -.36Z';
+
+function TruckTrim({ level }) {
+  if (level < 2) return null;
+  return (
+    <svg className="tier-trim" viewBox="0 0 256 174" preserveAspectRatio="none" aria-hidden="true">
+      {/* Lv 2: chrome roof rail, side rail and door trim */}
+      <g stroke="#46525e" strokeWidth="3" strokeLinejoin="round" fill="#e9f1f7">
+        <path d="M30 24V3M78 20V3M126 18V3" strokeWidth="6" />
+        <rect x="22" y="-3" width="118" height="8" rx="4" />
+        <rect x="11" y="107" width="116" height="13" rx="5" />
+        <rect x="140" y="104" width="62" height="9" rx="4" />
+      </g>
+      <path d="M17 111H120M146 107H196" stroke="#fff" strokeWidth="3" strokeLinecap="round" />
+      {level >= 3 && (
+        <g stroke={TRIM_LINE} strokeWidth="3" strokeLinejoin="round">
+          {/* Lv 3: gold stripe and sun visor */}
+          <path d="M14 58H124V88H14Z" fill="#ffc928" />
+          <path d="M17 65H121" stroke="#fff3b0" strokeWidth="5" />
+          <path d="M137 84H204V97H137Z" fill="#ffc928" />
+          <path d="M176 27 L218 54 L211 65 L170 40Z" fill="#ffc928" />
+        </g>
+      )}
+      {level >= 4 && (
+        <g stroke={TRIM_LINE} strokeLinejoin="round">
+          {/* Lv 4: gold crest and warm bumper */}
+          <path d="M221 118 L246 111 V131 L223 141Z" fill="#ffb21e" strokeWidth="3" />
+          <circle cx="69" cy="73" r="32" fill="#8e1f14" strokeWidth="4" />
+          <circle cx="69" cy="73" r="27" fill="#ffd84a" strokeWidth="0" />
+          <path d={STAR_PATH} transform="translate(69 74) scale(21)" fill="#fffbe0" strokeWidth="0.16" />
+        </g>
+      )}
+    </svg>
+  );
+}
+
+function WarehouseTrim({ level }) {
+  if (level < 2) return null;
+  const lantern = (x) => (
+    <g key={x} transform={`translate(${x} 88)`} stroke={TRIM_LINE} strokeWidth="3" strokeLinejoin="round">
+      <path d="M0 -6V4" strokeWidth="4" />
+      <path d="M-9 4H9L12 12H-12Z" fill="#7a4a1c" />
+      <rect x="-10" y="12" width="20" height="24" rx="3" fill="#ffe27a" />
+      <path d="M-12 36H12V42H-12Z" fill="#7a4a1c" />
+    </g>
+  );
+  return (
+    <>
+      <svg className="tier-trim" viewBox="0 0 320 238" preserveAspectRatio="none" aria-hidden="true">
+        {/* Lv 2: pale timber bands across the roof and deck */}
+        <g fill="#f0c883" stroke={TRIM_LINE} strokeWidth="3" strokeLinejoin="round">
+          <path d="M37 47H283L290 59H30Z" />
+          <path d="M22 79H298V92H22Z" />
+          <path d="M34 208H286V219H34Z" />
+        </g>
+        <g fill="#6b3f17">
+          {[46, 103, 160, 217, 274].map((x) => <circle key={x} cx={x} cy="85.5" r="3.6" />)}
+        </g>
+        {level >= 3 && (
+          <>
+            {/* Lv 3: red ridge beam and corner lantern */}
+            <path d="M54 7H266L272 24H48Z" fill="#d2402b" stroke={TRIM_LINE} strokeWidth="3" strokeLinejoin="round" />
+            <path d="M60 12H260" stroke="#ff9c82" strokeWidth="4" strokeLinecap="round" />
+            {lantern(24)}
+          </>
+        )}
+        {level >= 4 && (
+          <>
+            {/* Lv 4: golden peak crest and second lantern */}
+            {lantern(296)}
+            <path d="M118 28 L132 -4 L160 -20 L188 -4 L202 28Z" fill="#ffc928" stroke={TRIM_LINE} strokeWidth="4" strokeLinejoin="round" />
+            <path d={STAR_PATH} transform="translate(160 9) scale(17)" fill="#fffbe0" stroke={TRIM_LINE} strokeWidth="0.16" />
+          </>
+        )}
+      </svg>
+      {level >= 3 && <i className="lantern-glow" aria-hidden="true" style={{ left: '7.5%' }} />}
+      {level >= 4 && <i className="lantern-glow" aria-hidden="true" style={{ left: '92.5%', animationDelay: '-1.1s' }} />}
+    </>
+  );
+}
+
+// Three segments for the three upgrades between Lv 1 and Lv 4
+export function UpgradeBar({ level, maxLevel = 4 }) {
+  return (
+    <span className="upg-bar" aria-hidden="true">
+      {Array.from({ length: maxLevel - 1 }, (_, i) => <i key={i} className={i < level - 1 ? 'is-on' : undefined} />)}
+    </span>
+  );
+}
+
+// Buy button that cannot spend twice or by accident. It ignores repeat taps, taps within 0.7 s of a
+// purchase, and taps within 0.5 s of appearing or of `armKey` changing (a window opening or closing).
+// Taps while unaffordable are swallowed here, so they never reach whatever lies underneath.
+export function BuyButton({ canBuy, onBuy, armKey, spaceBuys = true, className = '', children, ...rest }) {
+  const lockedUntil = useRef(0);
+  useEffect(() => {
+    lockedUntil.current = Math.max(lockedUntil.current, performance.now() + 500);
+  }, [armKey]);
+  const blockSpace = (e) => {
+    if (e.repeat || (e.key === ' ' && !spaceBuys)) e.preventDefault();
+  };
+  return (
+    <button
+      type="button"
+      {...rest}
+      className={`${className}${canBuy ? '' : ' is-locked'}`}
+      aria-disabled={!canBuy}
+      onPointerDown={(e) => e.stopPropagation()}
+      onKeyDown={blockSpace}
+      onKeyUp={blockSpace}
+      onClick={(e) => {
+        e.stopPropagation();
+        const now = performance.now();
+        if (!canBuy || !onBuy || e.detail > 1 || now < lockedUntil.current) return;
+        lockedUntil.current = now + 700;
+        onBuy();
+      }}
+    >
+      {children}
+    </button>
+  );
+}
+
+export function TruckSprite({ size = 82, facing = 1, driving = false, level = 1 }) {
   const height = Math.round(size * 0.68);
   const src = '/assets/environment/truck.png';
   return (
@@ -631,6 +756,7 @@ export function TruckSprite({ size = 82, facing = 1, driving = false }) {
           style={{ width: size, height, objectFit: 'contain', display: 'block' }}
         />
         <SunLight src={src} facing={facing} />
+        <TruckTrim level={level} />
         <i className="truck-gloss" aria-hidden="true" />
         <i className="truck-headlamp" aria-hidden="true" />
         <i className="truck-taillamp" aria-hidden="true" />
@@ -698,7 +824,7 @@ export function WellSprite({ size = 84, watering = false }) {
   );
 }
 
-export function WarehouseSprite({ size = 144 }) {
+export function WarehouseSprite({ size = 144, level = 1 }) {
   const height = Math.round(size * 0.74);
   const src = '/assets/environment/warehouse.png';
   return (
@@ -713,6 +839,7 @@ export function WarehouseSprite({ size = 144 }) {
         style={{ position: 'relative', width: size, height, objectFit: 'contain', display: 'block' }}
       />
       <SunLight src={src} />
+      <WarehouseTrim level={level} />
     </div>
   );
 }

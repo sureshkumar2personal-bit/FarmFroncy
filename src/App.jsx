@@ -17,6 +17,8 @@ import {
   clickBear,
   buildOrTriggerFactory,
   upgradeFactory,
+  upgradeTruck,
+  upgradeWarehouse,
   sendTruck,
   sendPlane,
   getGoalProgress,
@@ -31,7 +33,11 @@ import {
   BlueprintModal,
   LevelEndModal,
 } from './components/Modals.jsx';
+import * as Modals from './components/Modals.jsx';
 import { AnimalSprite, ItemIcon } from './components/Icons.jsx';
+
+// Until Modals.jsx exports WarehouseModal, tapping the warehouse opens the ship window as before
+const WarehouseModal = Modals['WarehouseModal'];
 
 const SAVE_KEY = 'farm_frency_2_save_v2';
 const LEGACY_SAVE_KEY = 'farm_frency_2_save_v1';
@@ -86,7 +92,7 @@ function checkMobilePortrait() {
 export default function App() {
   const [save, setSave] = useState(loadSave);
   const [screen, setScreen] = useState('map'); // 'map' | 'game'
-  const [modal, setModal] = useState(null); // 'truck' | 'plane' | 'shop' | 'blueprint' | null
+  const [modal, setModal] = useState(null); // 'truck' | 'warehouse' | 'plane' | 'shop' | 'blueprint' | null
   const [muted, setMutedState] = useState(isMuted());
   const [manualPaused, setManualPaused] = useState(false);
   const [lastEarnedStars, setLastEarnedStars] = useState(0);
@@ -184,6 +190,8 @@ export default function App() {
   useEffect(() => {
     if (gameRef.current) {
       gameRef.current.paused = manualPaused || Boolean(modal) || mobileMenuOpen;
+      // Open windows also freeze the game, but purchases made from them must still work
+      gameRef.current.pauseScreen = manualPaused && !modal;
     }
   }, [manualPaused, modal, mobileMenuOpen]);
 
@@ -309,6 +317,19 @@ export default function App() {
     if (window.confirm('Reset all medals, stars, and shop upgrades?')) {
       persistSave(DEFAULT_SAVE);
     }
+  };
+
+  // In-level cash upgrades: change only the running game, never the save
+  const handleUpgradeTruck = () => {
+    const ok = upgradeTruck(gameRef.current);
+    forceRender();
+    return ok;
+  };
+
+  const handleUpgradeWarehouse = () => {
+    const ok = upgradeWarehouse(gameRef.current);
+    forceRender();
+    return ok;
   };
 
   // --- MAP SCREEN ---
@@ -544,9 +565,13 @@ export default function App() {
         onClickBear={(id) => { clickBear(st, id); forceRender(); }}
         onClickFactory={(fid) => { buildOrTriggerFactory(st, fid); forceRender(); }}
         onUpgradeFactory={(fid) => { upgradeFactory(st, fid); forceRender(); }}
+        truckLevel={st.upgrades.truck}
+        warehouseLevel={st.upgrades.warehouse}
+        onUpgradeTruck={handleUpgradeTruck}
+        onUpgradeWarehouse={handleUpgradeWarehouse}
         onOpenTruck={() => { sfx.click(); setModal('truck'); }}
         onOpenPlane={() => { sfx.click(); setModal('plane'); }}
-        onOpenWarehouse={() => { sfx.click(); setModal('truck'); }}
+        onOpenWarehouse={() => { sfx.click(); setModal(WarehouseModal ? 'warehouse' : 'truck'); }}
       />
 
       {/* Mobile-only always-visible Goals badge pinned to top-right corner (non-blocking) */}
@@ -613,11 +638,25 @@ export default function App() {
       {modal === 'truck' && (
         <TruckModal
           state={st}
+          truckLevel={st.upgrades.truck}
+          money={st.money}
+          onUpgradeTruck={handleUpgradeTruck}
           onSend={(cargo, animalCargo) => {
             const ok = sendTruck(st, cargo, animalCargo);
             forceRender();
             return ok;
           }}
+          onClose={() => setModal(null)}
+        />
+      )}
+
+      {modal === 'warehouse' && WarehouseModal && (
+        <WarehouseModal
+          state={st}
+          warehouseLevel={st.upgrades.warehouse}
+          money={st.money}
+          onUpgradeWarehouse={handleUpgradeWarehouse}
+          onOpenTruck={() => { sfx.click(); setModal('truck'); }}
           onClose={() => setModal(null)}
         />
       )}

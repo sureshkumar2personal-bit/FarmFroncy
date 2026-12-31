@@ -68,9 +68,10 @@ export function createInitialGameState(level, upgrades) {
 
   return {
     level,
-    upgrades: { ...upgrades },
+    upgrades: { ...upgrades }, // Copy: in-level cash upgrades must never reach the save
     elapsed: 0,
-    paused: false,
+    paused: false, // Simulation frozen (Pause screen, open window or mobile drawer)
+    pauseScreen: false, // Only the real Pause screen; open windows leave this false
     status: 'playing', // 'playing' | 'won' | 'lost'
     money: level.startMoney,
     water: wellStats.maxWater,
@@ -84,6 +85,7 @@ export function createInitialGameState(level, upgrades) {
     wellStartWater: wellStats.maxWater,
     warehouse: {},
     warehouseCap: getShopStats(upgrades, 'warehouse').capacity,
+    warehousePopTimer: 0,
     grass,
     animals,
     items: [],
@@ -97,6 +99,7 @@ export function createInitialGameState(level, upgrades) {
       cargo: {},
       animalCargo: {},
       pendingCash: 0,
+      popTimer: 0,
     },
     plane: {
       status: 'idle', // 'idle' | 'flying'
@@ -339,7 +342,6 @@ export function collectItem(state, itemUid, fromCat = false, atWarehouse = false
   if (used + def.size > state.warehouseCap) {
     if (!fromCat) {
       sfx.error();
-      addFloat(state, item.x, item.y - 22, 'Warehouse Full!', '#ff8a80');
     }
     return false;
   }
@@ -347,9 +349,6 @@ export function collectItem(state, itemUid, fromCat = false, atWarehouse = false
   state.warehouse[item.itemId] = (state.warehouse[item.itemId] || 0) + 1;
   state.stats.collected[item.itemId] = (state.stats.collected[item.itemId] || 0) + 1;
   sfx.collect();
-  const fx = atWarehouse ? WAREHOUSE_TARGET.x : item.x;
-  const fy = atWarehouse ? WAREHOUSE_TARGET.y - 28 : item.y - 18;
-  addFloat(state, fx, fy, `+1 ${def.name}`, '#b9f6ca');
   return true;
 }
 
@@ -375,7 +374,6 @@ function kickItemToStore(state, item, kicker) {
   kicker.animState = 'kick';
   sfx.kick();
   addPuff(state, item.x - kicker.facing * 6, item.y + 6, 'rgba(255, 241, 180, 0.92)', 10);
-  addFloat(state, item.x, item.y - 24, 'Kick!', '#ffe082');
 }
 
 export function clickBear(state, bearUid, powerMultiplier = 1) {
@@ -478,6 +476,41 @@ export function upgradeFactory(state, fid) {
   f.level += 1;
   sfx.upgrade();
   addFloat(state, fDef.x, fDef.y - 30, `${fDef.name} Lv ${f.level}!`, '#80d8ff');
+}
+
+// Cash upgrades for this level only. Allowed while a window is open (state.paused),
+// but not on the Pause screen or once the level is won/lost.
+function buyLevelUpgrade(state, key, label, x, y) {
+  if (state.status !== 'playing' || state.pauseScreen) return false;
+  const def = SHOP_UPGRADES[key];
+  const cur = state.upgrades[key] || 1;
+  if (cur >= def.maxLevel) return false;
+  const cost = def.upgradeCosts[cur];
+  if (state.money < cost) {
+    sfx.error();
+    // Floats do not fade while the game is frozen, so don't stack them up behind a window
+    if (!state.paused) addFloat(state, x, y, `Need $${cost}`, '#ff8a80');
+    return false;
+  }
+  state.money -= cost;
+  state.upgrades[key] = cur + 1;
+  sfx.upgrade();
+  addFloat(state, x, y, `${label} Lv ${cur + 1}!`, '#80d8ff');
+  return true;
+}
+
+// A trip already under way keeps its load and timing; sendTruck reads the new stats next time.
+export function upgradeTruck(state) {
+  if (!buyLevelUpgrade(state, 'truck', 'Truck', 108, 480)) return false;
+  state.truck.popTimer = 0.46;
+  return true;
+}
+
+export function upgradeWarehouse(state) {
+  if (!buyLevelUpgrade(state, 'warehouse', 'Store', WAREHOUSE_TARGET.x, WAREHOUSE_TARGET.y - 28)) return false;
+  state.warehouseCap = getShopStats(state.upgrades, 'warehouse').capacity;
+  state.warehousePopTimer = 0.46;
+  return true;
 }
 
 export function getAnimalSellPrice(type) {
@@ -652,7 +685,6 @@ export function stepGame(state, rawDt) {
           it.y = m.y + m.h - 24;
           it.z = 16;
           it.vy = -85;
-          addFloat(state, WAREHOUSE_TARGET.x, WAREHOUSE_TARGET.y - 28, 'Warehouse Full!', '#ff8a80');
         }
       }
       continue;
@@ -686,7 +718,6 @@ export function stepGame(state, rawDt) {
         spawnItem(state, fDef.output, fDef.dropX + jitterX, fDef.dropY + jitterY, 30);
       }
       sfx.factoryDone();
-      addFloat(state, fDef.x, fDef.y - 26, `+${outCount} ${ITEMS[fDef.output].name}!`, '#b9f6ca');
 
       if ((f.queue || 0) > 0) {
         const speedMult = f.level === 1 ? 1 : f.level === 2 ? 1.35 : 1.75;
@@ -701,6 +732,9 @@ export function stepGame(state, rawDt) {
       }
     }
   }
+
+  if (state.truck.popTimer > 0) state.truck.popTimer = Math.max(0, state.truck.popTimer - dt);
+  if (state.warehousePopTimer > 0) state.warehousePopTimer = Math.max(0, state.warehousePopTimer - dt);
 
   // Update truck (total round trip = truckStats.tripTime: 62% going, 38% returning)
   if (state.truck.status !== 'idle') {
@@ -770,7 +804,6 @@ export function stepGame(state, rawDt) {
           actionCooldown: 1.5,
           facing: Math.random() > 0.5 ? 1 : -1,
         });
-        addFloat(state, bx, by - 40, `⚠ ${BEAR_TYPES[bt.type].name}!`, '#ff8a80');
       }
     }
   }
@@ -864,7 +897,6 @@ export function stepGame(state, rawDt) {
       targetAnimal.x = Math.max(m.x + 28, Math.min(m.x + m.w - 28, targetAnimal.x + Math.cos(pushAng) * 65));
       targetAnimal.y = Math.max(m.y + 28, Math.min(m.y + m.h - 28, targetAnimal.y + Math.sin(pushAng) * 65));
       state.effects.shake = 4;
-      addFloat(state, targetAnimal.x, targetAnimal.y - 26, 'Shooed!', '#ff8a80');
       if (targetAnimal.bumpCount >= 3) {
         state.animals = state.animals.filter((a) => a.uid !== targetAnimal.uid);
         state.stats.lostAnimals += 1;
@@ -958,7 +990,6 @@ export function stepGame(state, rawDt) {
           a.dir = a.facing > 0 ? 'right' : 'left';
           a.animState = 'bark';
           clickBear(state, target.uid, 1.1);
-          addFloat(state, a.x, a.y - 26, 'Woof!', '#ffe082');
           continue;
         }
       } else {
@@ -1020,7 +1051,6 @@ export function stepGame(state, rawDt) {
             a.hunger = Math.min(100, a.hunger + 46);
             a.eatTimer = 0.85;
             a.animState = 'eat';
-            addFloat(state, a.x, a.y - 22, 'Yum!', '#c5e1a5');
             continue;
           }
         } else {

@@ -6,6 +6,7 @@ import {
   BEAR_TYPES,
   FACTORIES,
   FACTORY_ORDER,
+  SHOP_UPGRADES,
 } from '../game/data.js';
 import { getWarehouseUsed } from '../game/engine.js';
 import {
@@ -19,6 +20,8 @@ import {
   ANIMAL_RIGS,
   MULTI_DIR_ANIMALS,
   FACTORY_RIGS,
+  UpgradeBar,
+  BuyButton,
 } from './Icons.jsx';
 
 // Chimney mouths, in pixels on a 108px mill.
@@ -68,7 +71,6 @@ const PLANE_PARK = { x: 922, y: 126 };
 
 const LOW_CONTRAST_ITEMS = new Set(['butter', 'cheese', 'eggPowder']);
 const SPRINTERS = new Set(['cat', 'dog', 'ostrich']);
-const CHATTER = new Set(['Kick!', 'Woof!', 'Yum!', 'Shooed!']);
 
 // --- Static scenery ---------------------------------------------------------
 // Drawn once into two SVG images, so the whole farm edge costs two DOM nodes and no React work per tick.
@@ -464,7 +466,7 @@ const Well = memo(function Well({ water, maxWater, waterPct, refilling, autoWate
 // --- Store shed ---------------------------------------------------------------
 
 // stockKey: "egg:4,butter:2", so the shed only re-renders when its contents change.
-const Store = memo(function Store({ stockKey, used, cap, act }) {
+const Store = memo(function Store({ stockKey, used, cap, level, popping, act }) {
   const stackedItems = [];
   for (const entry of stockKey ? stockKey.split(',') : []) {
     const [itemId, count] = entry.split(':');
@@ -477,7 +479,7 @@ const Store = memo(function Store({ stockKey, used, cap, act }) {
   return (
       <div
         onClick={act.openWarehouse}
-        title={`Store ${used}/${cap} — Click to view stock & send truck`}
+        title={`Store ${used}/${cap} — Click to view stock & upgrade`}
         style={{
           position: 'absolute',
           left: STORE.x,
@@ -490,8 +492,8 @@ const Store = memo(function Store({ stockKey, used, cap, act }) {
           alignItems: 'center',
         }}
       >
-        <div style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <WarehouseSprite size={144} />
+        <div className={popping ? 'factory-pop' : undefined} style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <WarehouseSprite size={144} level={level} />
 
           {/* Stacked stored goods resting directly on the open wooden plank floor */}
           <div
@@ -1164,11 +1166,11 @@ const LABEL_PILL = {
 };
 
 // dx is the truck's distance from its parking spot; the label and tap area stay put while it is away.
-const Truck = memo(function Truck({ status, dx, facing, label, act }) {
+const Truck = memo(function Truck({ status, dx, facing, label, level, popping, act }) {
   const idle = status === 'idle';
   return (
     <div
-      onClick={idle ? act.openTruck : act.openWarehouse}
+      onClick={act.openTruck}
       title={idle ? 'Market Truck — Ship goods to earn cash' : 'Truck is on the road — Click to check cargo'}
       style={{
         position: 'absolute',
@@ -1199,8 +1201,8 @@ const Truck = memo(function Truck({ status, dx, facing, label, act }) {
             ))}
           </div>
         )}
-        <div style={{ position: 'relative' }}>
-          <TruckSprite size={82} facing={facing} driving={!idle} />
+        <div className={popping ? 'factory-pop' : undefined} style={{ position: 'relative' }}>
+          <TruckSprite size={82} facing={facing} driving={!idle} level={level} />
         </div>
       </div>
       <div
@@ -1213,6 +1215,61 @@ const Truck = memo(function Truck({ status, dx, facing, label, act }) {
       >
         {label}
       </div>
+    </div>
+  );
+});
+
+// --- Cash upgrades for the truck and warehouse ----------------------------------
+
+// Free ground beside each building, clear of its tap area, fanFactory and hatStudio (stage units).
+const UPGRADE_SPOT = {
+  truck: { left: 134, width: 94 },
+  warehouse: { left: 345, width: 80 },
+};
+const UPGRADE_BOTTOM = 8;
+
+// The button grows in stage units as the stage shrinks, to stay about 40px tall with 11px text.
+// The panel around it swallows near misses, so they neither buy nor reach the farm behind.
+const UpgradePanel = memo(function UpgradePanel({ id, level, canAfford, buyable, scale, armKey, act }) {
+  const def = SHOP_UPGRADES[id];
+  const isMax = level >= def.maxLevel;
+  const cost = isMax ? null : def.upgradeCosts?.[level];
+  const px = (n, max) => Math.min(max, n / scale);
+  const swallow = (e) => e.stopPropagation();
+  return (
+    <div
+      className="upg-panel"
+      onClick={swallow}
+      onPointerDown={swallow}
+      style={{
+        ...UPGRADE_SPOT[id],
+        bottom: UPGRADE_BOTTOM,
+        zIndex: Z.foreground + 1,
+        fontSize: Math.max(13.5, px(11, 19.5)),
+        '--upg-h': `${px(40, 70.5)}px`,
+      }}
+    >
+      <div className="upg-panel-level">
+        <span>Lv {level}</span>
+        <UpgradeBar level={level} maxLevel={def.maxLevel} />
+      </div>
+      {isMax ? (
+        <span className="upg-max">MAX</span>
+      ) : (
+        cost != null && buyable && (
+          <BuyButton
+            className="upg-buy"
+            canBuy={canAfford}
+            onBuy={id === 'truck' ? act.upgradeTruck : act.upgradeWarehouse}
+            armKey={armKey}
+            spaceBuys={false}
+            title={`${canAfford ? 'Upgrade' : 'Not enough cash to upgrade'} ${def.name} to Lv ${level + 1} for $${cost}`}
+          >
+            <span aria-hidden="true">🔨</span>
+            <span>${cost}</span>
+          </BuyButton>
+        )
+      )}
     </div>
   );
 });
@@ -1442,6 +1499,10 @@ export default function GameBoard({
   onOpenTruck,
   onOpenPlane,
   onOpenWarehouse,
+  truckLevel = state.upgrades?.truck ?? 1,
+  warehouseLevel = state.upgrades?.warehouse ?? 1,
+  onUpgradeTruck,
+  onUpgradeWarehouse,
 }) {
   const outerRef = useRef(null);
   const frameRef = useRef(null);
@@ -1524,6 +1585,7 @@ export default function GameBoard({
   const latestRef = useRef(null);
   latestRef.current = {
     handleMeadowClick, onRefillWell, onCollectItem, onClickFactory, onUpgradeFactory, onOpenTruck, onOpenPlane, onOpenWarehouse,
+    onUpgradeTruck, onUpgradeWarehouse,
   };
   const actRef = useRef(null);
   if (!actRef.current) {
@@ -1535,6 +1597,8 @@ export default function GameBoard({
       openTruck: () => latestRef.current.onOpenTruck(),
       openPlane: () => latestRef.current.onOpenPlane(),
       openWarehouse: () => latestRef.current.onOpenWarehouse(),
+      upgradeTruck: () => latestRef.current.onUpgradeTruck(),
+      upgradeWarehouse: () => latestRef.current.onUpgradeWarehouse(),
       collectByKey: (uid) => latestRef.current.onCollectItem(uid),
       collect: (uid, x, y) => {
         lastCollectRef.current = { x, y, ts: performance.now() };
@@ -1645,10 +1709,31 @@ export default function GameBoard({
               .join(',')}
             used={getWarehouseUsed(state.warehouse)}
             cap={state.warehouseCap}
+            level={warehouseLevel}
+            popping={state.warehousePopTimer > 0}
             act={act}
           />
 
-          <Truck status={state.truck.status} {...truck} act={act} />
+          <Truck status={state.truck.status} {...truck} level={truckLevel} popping={state.truck.popTimer > 0} act={act} />
+
+          <UpgradePanel
+            id="truck"
+            level={truckLevel}
+            canAfford={state.money >= SHOP_UPGRADES.truck.upgradeCosts?.[truckLevel]}
+            buyable={Boolean(onUpgradeTruck)}
+            scale={scale}
+            armKey={isPaused}
+            act={act}
+          />
+          <UpgradePanel
+            id="warehouse"
+            level={warehouseLevel}
+            canAfford={state.money >= SHOP_UPGRADES.warehouse.upgradeCosts?.[warehouseLevel]}
+            buyable={Boolean(onUpgradeWarehouse)}
+            scale={scale}
+            armKey={isPaused}
+            act={act}
+          />
 
           {state.level.allowedImports.length > 0 && (
             <Plane
@@ -1860,26 +1945,28 @@ export default function GameBoard({
                     landSquash={b.landSquashTimer || 0}
                   />
                 </div>
-                <div
-                  style={{
-                    background: 'rgba(30,10,10,0.88)',
-                    borderRadius: 99,
-                    padding: '2px 5px',
-                    border: '1.5px solid #ff8a80',
-                    marginTop: -6,
-                    minWidth: 66,
-                  }}
-                >
-                  <div className="ring-bar" style={{ height: 6 }}>
-                    <div
-                      className="ring-fill"
-                      style={{ width: `${pct}%`, background: 'linear-gradient(90deg,#ffd54f,#66bb6a)' }}
-                    />
+                {b.state !== 'falling' && (
+                  <div
+                    style={{
+                      background: 'rgba(30,10,10,0.88)',
+                      borderRadius: 99,
+                      padding: '2px 5px',
+                      border: '1.5px solid #ff8a80',
+                      marginTop: -6,
+                      minWidth: 66,
+                    }}
+                  >
+                    <div className="ring-bar" style={{ height: 6 }}>
+                      <div
+                        className="ring-fill"
+                        style={{ width: `${pct}%`, background: 'linear-gradient(90deg,#ffd54f,#66bb6a)' }}
+                      />
+                    </div>
+                    <div style={{ fontSize: 8.5, fontWeight: 900, color: '#fff', textAlign: 'center', whiteSpace: 'nowrap' }}>
+                      {`TAP! ${progLabel}/${bDef.clicksToCage}`}
+                    </div>
                   </div>
-                  <div style={{ fontSize: 8.5, fontWeight: 900, color: '#fff', textAlign: 'center', whiteSpace: 'nowrap' }}>
-                    {b.state === 'falling' ? 'INCOMING!' : `TAP! ${progLabel}/${bDef.clicksToCage}`}
-                  </div>
-                </div>
+                )}
               </button>
             );
           })}
@@ -1891,7 +1978,7 @@ export default function GameBoard({
               <div
                 key={fl.id}
                 className="floating-text"
-                style={{ left: spot.x, top: spot.y, color: fl.color, fontSize: CHATTER.has(fl.text) ? 13 : undefined }}
+                style={{ left: spot.x, top: spot.y, color: fl.color }}
               >
                 {fl.text}
               </div>

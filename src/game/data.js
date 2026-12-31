@@ -367,6 +367,7 @@ export const SHOP_UPGRADES = {
     description: 'Increases total storage capacity for goods & caged bears.',
     maxLevel: 4,
     starCosts: [0, 1, 2, 4],
+    upgradeCosts: [0, 300, 750, 1500], // In-level cash cost, indexed by current level
     stats: [
       { capacity: 12 },
       { capacity: 20 },
@@ -380,6 +381,7 @@ export const SHOP_UPGRADES = {
     description: 'Faster round trips and larger cargo bed for selling goods.',
     maxLevel: 4,
     starCosts: [0, 1, 2, 4],
+    upgradeCosts: [0, 350, 800, 1600], // In-level cash cost, indexed by current level
     stats: [
       { tripTime: 10, capacity: 8 },
       { tripTime: 7.5, capacity: 14 },
