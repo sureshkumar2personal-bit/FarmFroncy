@@ -99,19 +99,31 @@ export default function App() {
   const [isMobilePortrait, setIsMobilePortrait] = useState(checkMobilePortrait);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  // Track mobile portrait so the UI auto-rotates into landscape automatically (NO popup!)
+  // Track mobile portrait & live visual viewport size so auto-landscape works on all phones/WebViews
+  // (including older Safari/Android browsers without dvh/dvw or with dynamic address bars).
   useEffect(() => {
-    const update = () => setIsMobilePortrait(checkMobilePortrait());
+    const update = () => {
+      setIsMobilePortrait(checkMobilePortrait());
+      const vv = window.visualViewport;
+      const w = vv && vv.scale <= 1.05 ? vv.width : window.innerWidth;
+      const h = vv && vv.scale <= 1.05 ? vv.height : window.innerHeight;
+      if (w > 0 && h > 0) {
+        document.documentElement.style.setProperty('--vp-w', `${Math.round(w)}px`);
+        document.documentElement.style.setProperty('--vp-h', `${Math.round(h)}px`);
+      }
+    };
     const mqlOrient = window.matchMedia('(orientation: portrait)');
     const mqlCoarse = window.matchMedia('(pointer: coarse)');
     update();
     window.addEventListener('resize', update);
     window.addEventListener('orientationchange', update);
+    window.visualViewport?.addEventListener('resize', update);
     mqlOrient.addEventListener?.('change', update);
     mqlCoarse.addEventListener?.('change', update);
     return () => {
       window.removeEventListener('resize', update);
       window.removeEventListener('orientationchange', update);
+      window.visualViewport?.removeEventListener('resize', update);
       mqlOrient.removeEventListener?.('change', update);
       mqlCoarse.removeEventListener?.('change', update);
     };

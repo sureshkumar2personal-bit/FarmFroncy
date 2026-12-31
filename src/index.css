@@ -61,7 +61,9 @@ button:disabled {
 /* App Shell */
 .app-shell {
   width: 100vw;
+  width: var(--vp-w, 100vw);
   height: 100vh;
+  height: var(--vp-h, 100dvh);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -128,7 +130,9 @@ button:disabled {
 /* Title Screen */
 .title-screen {
   width: 100%;
+  height: 100vh;
   height: 100dvh;
+  height: var(--vp-h, 100dvh);
   background:
     radial-gradient(circle at 82% 14%, rgba(255, 244, 168, 0.95) 0%, rgba(255, 224, 102, 0.5) 14%, transparent 32%),
     linear-gradient(180deg, #56b9f5 0%, #8ed5ff 35%, #84d652 36%, #59ac2e 70%, #3d7d1f 100%);
@@ -327,6 +331,7 @@ button:disabled {
   width: 100%;
   height: 100vh;
   height: 100dvh;
+  height: var(--vp-h, 100dvh);
   /* .app-shell centres a 100vh box: pin to its top so the bottom corners clear the browser toolbar */
   margin-bottom: auto;
   overflow: hidden;
@@ -2735,8 +2740,11 @@ button.mill-static-btn:active:not(:disabled) {
   position: fixed !important;
   top: 0;
   left: 100vw;
-  width: 100dvh !important;
-  height: 100dvw !important;
+  left: var(--vp-w, 100dvw);
+  width: 100vh !important;
+  width: var(--vp-h, 100dvh) !important;
+  height: 100vw !important;
+  height: var(--vp-w, 100dvw) !important;
   transform: rotate(90deg);
   transform-origin: top left;
   overflow: hidden;
@@ -3111,7 +3119,9 @@ button.mill-static-btn:active:not(:disabled) {
   .game-layout {
     flex-direction: row;
     align-items: stretch;
+    height: 100vh;
     height: 100dvh;
+    height: var(--vp-h, 100dvh);
     padding: max(4px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right))
       max(4px, env(safe-area-inset-bottom)) max(4px, env(safe-area-inset-left));
     gap: 6px;
@@ -3272,7 +3282,8 @@ button.mill-static-btn:active:not(:disabled) {
 
   .mobile-menu-drawer {
     width: min(310px, calc(100vw - 110px));
-    max-height: calc(100dvh - 16px);
+    max-height: calc(100vh - 16px);
+    max-height: calc(var(--vp-h, 100dvh) - 16px);
     overflow-y: auto;
     padding: 10px 12px;
     display: flex;
@@ -3372,7 +3383,8 @@ button.mill-static-btn:active:not(:disabled) {
 
   .ship-scroll {
     width: min(860px, 98vw);
-    max-height: calc(100dvh - 10px);
+    max-height: calc(100vh - 10px);
+    max-height: calc(var(--vp-h, 100dvh) - 10px);
     padding: 7px 10px 7px;
     border-width: 3px;
     border-radius: 14px;
