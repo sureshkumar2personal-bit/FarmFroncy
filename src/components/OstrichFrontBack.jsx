@@ -284,7 +284,7 @@ export function OstrichFrontBack({
   const liftAmp = isRun ? 7.0 : isMoving ? 4.5 : 0;
   const leftLiftY = isMoving ? Math.min(0, -s * liftAmp) : 0;
   const rightLiftY = isMoving ? Math.min(0, s * liftAmp) : 0;
-  const bodyBobY = isEat ? 4.0 : isMoving ? -Math.abs(s) * (isRun ? 3.0 : 1.6) : 0;
+  const bodyBobY = isEat ? 0 : isMoving ? -Math.abs(s) * (isRun ? 3.0 : 1.6) : 0;
   const bodyTilt = isMoving ? c * (isRun ? 3.0 : 1.7) : 0;
   const plumeDeg = isEat ? 5 : isMoving ? Math.sin(walkPhase * 1.4) * (isRun ? 6.0 : 3.5) : 0;
 
@@ -334,12 +334,13 @@ export function OstrichFrontBack({
             </g>
           </g>
 
-          {/* Torso / Head / Neck */}
+          {/* Torso / Head / Neck (single merged layer; gentle forward crouch avoids crushing head into shoulders) */}
           <g
-            style={{
-              transform: isEat ? `translateY(${isFront ? 5 : 3}px) scaleY(0.95)` : undefined,
-              transformOrigin: `${midX}px 70px`,
-            }}
+            transform={
+              isEat
+                ? `translate(${midX} 68) scale(1.03 0.94) translate(${-midX} -68) translate(0 2)`
+                : undefined
+            }
           >
             {/* Widened dark rump backing behind swinging plume so zero green gap EVER shows! */}
             {!isFront && (
@@ -362,15 +363,9 @@ export function OstrichFrontBack({
                 </g>
               </g>
             )}
-
-            {/* Front grass-peck ticks when eating */}
-            {isFront && isEat && (
-              <g stroke="#d4ff8a" strokeWidth="1.5" strokeLinecap="round" fill="none">
-                <path d={`M${midX - 9} 20 L${midX - 14} 17`} />
-                <path d={`M${midX + 9} 20 L${midX + 14} 17`} />
-              </g>
-            )}
           </g>
+
+          {/* Note: front/back art is a single merged body+neck layer, so keep grass-munch ticks off bare toes */}
 
           {producePop && (
             <g stroke="#80deea" strokeWidth="1.7" strokeLinecap="round" fill="none">

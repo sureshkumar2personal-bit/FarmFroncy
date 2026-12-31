@@ -1086,8 +1086,8 @@ button.map-node:active:not(:disabled) {
 }
 
 @keyframes factoryWindowGlow {
-  0%, 100% { opacity: 0.75; box-shadow: 0 0 6px #ffd54f; }
-  50%      { opacity: 1; box-shadow: 0 0 12px #ffe082, 0 0 4px #ff9800; }
+  0%, 100% { opacity: 0.6; }
+  50%      { opacity: 1; }
 }
 
 @keyframes millGearSpin {
@@ -1440,6 +1440,599 @@ button.mill-static-btn:active:not(:disabled) {
   z-index: 15;
 }
 
+/* --- Farm atmosphere effects (fx-*) ---
+   GameBoard places these; all looks live here. Sun is upper-left, so shadows fall lower-right.
+   Only transform/opacity animate, and nothing uses a filter, mask or blend mode (phone frame rate).
+   Animated elements own their transform: position them with left/top, not an inline transform. */
+.fx-haze,
+.fx-cloud-shadows,
+.fx-sunbeams,
+.fx-pollen,
+.fx-drizzle,
+.fx-mist,
+.fx-grade,
+.fx-vignette {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.fx-cloud-shadows > i,
+.fx-pollen > i,
+.fx-drizzle > i,
+.fx-mist > i {
+  position: absolute;
+  left: calc(var(--x, 50) * 1%);
+  top: calc(var(--y, 50) * 1%);
+  pointer-events: none;
+}
+
+.fx-ground-shadow,
+.fx-plane-shadow,
+.fx-oven-glow,
+.fx-headlight,
+.fx-taillight,
+.fx-puddle,
+.fx-water-spray,
+.fx-dust,
+.fx-smoke,
+.fx-contrail,
+.fx-streak {
+  position: absolute;
+  pointer-events: none;
+}
+
+/* Warm depth haze: strongest on the far hills, gone before the play field */
+.fx-haze {
+  inset: 6% 0 54%;
+  background: linear-gradient(180deg, rgba(255, 226, 170, 0) 0%, rgba(255, 226, 170, 0.34) 37%, rgba(255, 232, 186, 0.14) 65%, rgba(255, 236, 200, 0) 100%);
+}
+
+/* Golden-hour wash: warm from the sun corner, slightly deeper away from it */
+.fx-grade {
+  background:
+    radial-gradient(ellipse 85% 95% at 0% 0%, rgba(255, 206, 104, 0.27) 0%, rgba(255, 206, 104, 0.09) 52%, rgba(255, 206, 104, 0) 100%),
+    linear-gradient(135deg, rgba(74, 46, 60, 0) 55%, rgba(74, 46, 60, 0.13) 100%);
+}
+
+.fx-vignette {
+  background: radial-gradient(ellipse 74% 78% at 48% 47%, rgba(38, 28, 12, 0) 68%, rgba(38, 28, 12, 0.13) 86%, rgba(38, 28, 12, 0.34) 100%);
+}
+
+/* Still, slanted linear bands: rotated, radial or shimmering beams measured far slower */
+.fx-sunbeams {
+  background: linear-gradient(40deg, rgba(255, 240, 184, 0) 51%, rgba(255, 240, 184, 0.16) 56%, rgba(255, 240, 184, 0) 62%, rgba(255, 240, 184, 0) 66%, rgba(255, 240, 184, 0.22) 71%, rgba(255, 240, 184, 0.07) 75%, rgba(255, 240, 184, 0.18) 79%, rgba(255, 240, 184, 0) 84%);
+}
+.fx-cloud-shadows > i {
+  width: calc(360px * var(--s, 1));
+  height: calc(150px * var(--s, 1));
+  background: radial-gradient(closest-side, rgba(38, 28, 12, 0.2) 0%, rgba(38, 28, 12, 0.14) 52%, rgba(38, 28, 12, 0) 100%);
+  animation: fxCloudDrift var(--t, 70s) linear var(--d, 0s) infinite;
+}
+@keyframes fxCloudDrift {
+  0%   { transform: translate3d(-620px, 0, 0); opacity: 0; }
+  12%, 88% { opacity: 1; }
+  100% { transform: translate3d(1050px, 60px, 0); opacity: 0; }
+}
+
+.fx-pollen > i {
+  width: calc(6px * var(--s, 1));
+  height: calc(6px * var(--s, 1));
+  background: radial-gradient(closest-side, #fffbe0 0%, rgba(255, 232, 140, 0.85) 53%, rgba(255, 226, 120, 0) 100%);
+  opacity: 0.55;
+  animation: fxPollen var(--t, 11s) ease-in-out var(--d, 0s) infinite;
+}
+@keyframes fxPollen {
+  0%   { transform: translate3d(0, 0, 0); opacity: 0; }
+  20%  { opacity: 0.9; }
+  50%  { transform: translate3d(34px, -26px, 0); opacity: 0.55; }
+  80%  { opacity: 0.9; }
+  100% { transform: translate3d(78px, -58px, 0); opacity: 0; }
+}
+
+/* Sunshower: a few bright slanted drops */
+.fx-drizzle > i {
+  width: 2px;
+  height: calc(20px * var(--s, 1));
+  border-radius: 2px;
+  background: linear-gradient(180deg, rgba(226, 244, 255, 0) 0%, rgba(226, 244, 255, 0.85) 100%);
+  opacity: 0;
+  animation: fxDrizzle var(--t, 0.9s) linear var(--d, 0s) infinite;
+}
+@keyframes fxDrizzle {
+  0%   { transform: translate3d(0, -60px, 0) rotate(-10deg); opacity: 0; }
+  15%, 80% { opacity: 0.8; }
+  100% { transform: translate3d(58px, 270px, 0) rotate(-10deg); opacity: 0; }
+}
+
+.fx-mist > i {
+  width: calc(460px * var(--s, 1));
+  height: calc(84px * var(--s, 1));
+  margin: calc(-42px * var(--s, 1)) 0 0 calc(-230px * var(--s, 1));
+  background: radial-gradient(closest-side, rgba(255, 249, 232, 0.44) 0%, rgba(255, 249, 232, 0.2) 55%, rgba(255, 249, 232, 0) 100%);
+  opacity: 0.6;
+  animation: fxMist var(--t, 26s) ease-in-out var(--d, 0s) infinite;
+}
+@keyframes fxMist {
+  0%, 100% { transform: translate3d(-46px, 0, 0); opacity: 0.45; }
+  50%      { transform: translate3d(46px, -6px, 0); opacity: 0.85; }
+}
+
+.fx-ground-shadow {
+  background: radial-gradient(closest-side, rgba(38, 28, 12, 0.38) 0%, rgba(38, 28, 12, 0.27) 55%, rgba(38, 28, 12, 0) 100%);
+}
+
+.fx-plane-shadow {
+  background: radial-gradient(closest-side, rgba(38, 28, 12, 0.28) 0%, rgba(38, 28, 12, 0.18) 48%, rgba(38, 28, 12, 0) 100%);
+}
+
+.fx-oven-glow {
+  background: radial-gradient(closest-side, rgba(255, 214, 110, 0.75) 0%, rgba(255, 150, 40, 0.38) 45%, rgba(255, 130, 20, 0) 100%);
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+.fx-oven-glow.is-active {
+  opacity: 0.8;
+  animation: fxGlow 1.3s ease-in-out infinite;
+}
+@keyframes fxGlow {
+  0%, 100% { opacity: 0.55; }
+  40%      { opacity: 0.95; }
+  65%      { opacity: 0.7; }
+}
+
+/* Light pool on the ground, brightest near the lamp at the left (mirror with scaleX(-1)); fades out on every side */
+.fx-headlight {
+  background:
+    radial-gradient(ellipse 24% 42% at 24% 50%, rgba(255, 246, 200, 0.6) 0%, rgba(255, 240, 176, 0) 100%),
+    radial-gradient(closest-side, rgba(255, 236, 160, 0.5) 0%, rgba(255, 230, 145, 0.26) 52%, rgba(255, 226, 130, 0) 100%);
+}
+
+.fx-taillight {
+  background: radial-gradient(closest-side, rgba(255, 60, 40, 0.6) 0%, rgba(255, 50, 30, 0.24) 50%, rgba(255, 40, 20, 0) 100%);
+}
+
+.fx-puddle {
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse 34% 22% at 32% 30%, rgba(255, 255, 255, 0.75) 0%, rgba(255, 255, 255, 0) 100%),
+    radial-gradient(closest-side, rgba(116, 190, 226, 0.72) 0%, rgba(78, 146, 184, 0.6) 74%, rgba(66, 84, 70, 0.34) 90%, rgba(66, 84, 70, 0) 100%);
+}
+.fx-puddle::after {
+  content: '';
+  position: absolute;
+  left: 46%;
+  top: 48%;
+  width: 34%;
+  height: 20%;
+  background: radial-gradient(closest-side, rgba(255, 252, 226, 0.9), rgba(255, 252, 226, 0));
+  animation: fxGlint 3.4s ease-in-out infinite;
+}
+@keyframes fxGlint {
+  0%, 100% { opacity: 0.1; transform: translateX(-20%); }
+  50%      { opacity: 0.9; transform: translateX(20%); }
+}
+
+/* Loops while mounted; droplets burst up and out from the bottom centre */
+.fx-water-spray {
+  background:
+    radial-gradient(circle at 22% 30%, #eaf8ff 0 5%, rgba(120, 205, 250, 0.9) 6% 9%, rgba(120, 205, 250, 0) 10%),
+    radial-gradient(circle at 40% 12%, #eaf8ff 0 4%, rgba(120, 205, 250, 0.9) 5% 8%, rgba(120, 205, 250, 0) 9%),
+    radial-gradient(circle at 61% 16%, #eaf8ff 0 5%, rgba(120, 205, 250, 0.9) 6% 9%, rgba(120, 205, 250, 0) 10%),
+    radial-gradient(circle at 80% 34%, #eaf8ff 0 4%, rgba(120, 205, 250, 0.9) 5% 8%, rgba(120, 205, 250, 0) 9%),
+    radial-gradient(circle at 34% 54%, #eaf8ff 0 3%, rgba(120, 205, 250, 0.9) 4% 7%, rgba(120, 205, 250, 0) 8%),
+    radial-gradient(circle at 68% 56%, #eaf8ff 0 3%, rgba(120, 205, 250, 0.9) 4% 7%, rgba(120, 205, 250, 0) 8%);
+  transform-origin: 50% 100%;
+  animation: fxSpray var(--t, 0.7s) ease-out var(--d, 0s) infinite;
+}
+@keyframes fxSpray {
+  0%   { transform: scale(0.35); opacity: 0; }
+  25%  { opacity: 1; }
+  100% { transform: scale(1.12) translateY(6%); opacity: 0; }
+}
+
+/* One puff by default; set --n to infinite for a trail */
+.fx-dust {
+  background: radial-gradient(closest-side, rgba(236, 214, 170, 0.9) 0%, rgba(218, 192, 148, 0.55) 55%, rgba(218, 192, 148, 0) 100%);
+  animation: fxDust var(--t, 0.6s) ease-out var(--d, 0s) var(--n, 1) both;
+}
+@keyframes fxDust {
+  0%   { transform: scale(0.4); opacity: 0; }
+  20%  { opacity: 0.9; }
+  100% { transform: translate(0, -45%) scale(1.5); opacity: 0; }
+}
+
+.fx-smoke {
+  /* closest-side keeps the fade inside the box, so no square edges */
+  background: radial-gradient(circle closest-side at 45% 44%, rgba(255, 250, 236, 0.92) 0%, rgba(226, 222, 214, 0.6) 58%, rgba(206, 202, 196, 0) 100%);
+  animation: fxSmoke var(--t, 2.6s) ease-out var(--d, 0s) infinite both;
+}
+@keyframes fxSmoke {
+  0%   { transform: translate3d(0, 0, 0) scale(0.4); opacity: 0; }
+  18%  { opacity: 0.8; }
+  100% { transform: translate3d(20px, -46px, 0) scale(1.9); opacity: 0; }
+}
+
+/* Bright at the right end (the plane), fading left; mirror with scaleX(-1) */
+.fx-contrail {
+  border-radius: 99px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.3) 45%, rgba(255, 255, 255, 0.78) 100%);
+}
+
+/* Motion streak: starts at left/top and points along --angle for --len; bright at the far end */
+.fx-streak {
+  width: var(--len, 60px);
+  height: 4px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, rgba(255, 244, 196, 0) 0%, rgba(255, 244, 196, 0.9) 100%);
+  transform: rotate(var(--angle, 0deg));
+  transform-origin: 0 50%;
+  animation: fxStreak var(--t, 0.35s) ease-out var(--d, 0s) both;
+}
+@keyframes fxStreak {
+  0%   { transform: rotate(var(--angle, 0deg)) scaleX(0.2); opacity: 0; }
+  30%  { opacity: 1; }
+  100% { transform: rotate(var(--angle, 0deg)) scaleX(1); opacity: 0; }
+}
+
+/* The .stage-paused * rule does not reach pseudo-elements */
+.stage-paused *::before,
+.stage-paused *::after {
+  animation-play-state: paused !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [class*='fx-'],
+  [class*='fx-'] > i,
+  [class*='fx-']::before,
+  [class*='fx-']::after {
+    animation: none !important;
+  }
+  .fx-drizzle,
+  .fx-water-spray,
+  .fx-dust,
+  .fx-smoke,
+  .fx-streak,
+  .is-running .animal-sprite::after {
+    display: none;
+  }
+}
+
+/* --- Sprite light and contact shadows (Icons.jsx) ---
+   --sun is 1, or -1 when the sprite is mirrored, so rim light stays upper-left and shadows lower-right. */
+.sun-rim,
+.sun-shade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  -webkit-mask: var(--src) center / contain no-repeat;
+  mask: var(--src) center / contain no-repeat;
+}
+.sun-shade {
+  background: linear-gradient(calc(180deg - 38deg * var(--sun, 1)), rgba(255, 226, 150, 0.3) 8%, rgba(255, 226, 150, 0) 40%, rgba(48, 24, 10, 0) 55%, rgba(48, 24, 10, 0.34) 84%, rgba(196, 112, 44, 0.3) 100%);
+}
+/* The shape nudged once, minus the shape nudged further, leaves a lit edge just inside the dark outline */
+.sun-rim {
+  background: linear-gradient(calc(180deg - 45deg * var(--sun, 1)), #fff6cf 0%, #ffe39a 50%, rgba(255, 220, 140, 0.35) 100%);
+  -webkit-mask-image: var(--src), var(--src);
+  mask-image: var(--src), var(--src);
+  -webkit-mask-position: calc(1px * var(--sun, 1)) 1px, calc(2.4px * var(--sun, 1)) 2.4px;
+  mask-position: calc(1px * var(--sun, 1)) 1px, calc(2.4px * var(--sun, 1)) 2.4px;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-composite: source-out;
+  mask-composite: subtract;
+  opacity: 0.62;
+}
+
+/* Mills: the halo is a gradient; the rigs' own drop-shadow filters are switched off */
+.mill-sprite {
+  position: relative;
+  pointer-events: none;
+}
+.mill-sprite > [style*='drop-shadow'] {
+  filter: none !important;
+}
+.mill-sprite.is-ready::before,
+.mill-sprite.is-working::before {
+  content: '';
+  position: absolute;
+  inset: -13%;
+  background: radial-gradient(closest-side, rgba(var(--glow), 0.6) 0%, rgba(var(--glow), 0.42) 62%, rgba(var(--glow), 0) 100%);
+}
+/* Running = warm amber firelight; ready to start = green. Running wins when both apply */
+.mill-sprite.is-working {
+  --glow: 255, 170, 48;
+}
+.mill-sprite.is-ready {
+  --glow: 118, 255, 3;
+}
+
+/* Animals: repaint the rigs' outline and shadow shapes instead of filtering the sprite */
+.animal-light-defs {
+  position: absolute;
+}
+.animal-sprite {
+  position: relative;
+}
+.animal-sprite [style*='drop-shadow'] {
+  filter: none !important;
+}
+.animal-sprite path:is([fill='#4d2612'], [fill='#5c4632'], [fill='#4a2a18'], [fill='#462614'], [fill='#201c1c'], [fill='#6b3b36']) {
+  fill: var(--sun-line);
+  stroke: var(--sun-line);
+  stroke-width: 0.75;
+  stroke-linejoin: round;
+  opacity: 0.92;
+}
+/* One contact shadow for every rig and view; the rigs' own flat ones are hidden */
+.animal-sprite ellipse[fill='rgba(42, 24, 10, 0.28)'],
+.animal-sprite [style*='background: rgba(42, 24, 10, 0.28)'] {
+  display: none;
+}
+.animal-shadow {
+  position: absolute;
+  left: 50%;
+  bottom: -5%;
+  width: 96%;
+  height: 25%;
+  background: radial-gradient(closest-side, rgba(38, 28, 12, 0.38) 0%, rgba(38, 28, 12, 0.29) 52%, rgba(38, 28, 12, 0) 100%);
+  transform: translateX(calc(-50% + 7% * var(--sun, 1)));
+  pointer-events: none;
+}
+.animal-sprite > :not(.animal-shadow):not(.animal-light-defs) {
+  position: relative;
+}
+.animal-sprite.is-hungry::before {
+  content: '';
+  position: absolute;
+  inset: -12%;
+  background: radial-gradient(closest-side, rgba(229, 57, 53, 0.62) 0%, rgba(229, 57, 53, 0.42) 58%, rgba(229, 57, 53, 0) 100%);
+}
+/* Speed marks trail behind; the sprite is mirrored, so left is always the tail side */
+.is-running .animal-sprite::after {
+  content: '';
+  position: absolute;
+  left: -46%;
+  top: 34%;
+  width: 52%;
+  height: 52%;
+  background:
+    linear-gradient(90deg, rgba(255, 248, 220, 0) 0%, rgba(255, 248, 220, 0.9) 100%) 100% 0 / 74% 2px no-repeat,
+    linear-gradient(90deg, rgba(255, 248, 220, 0) 0%, rgba(255, 248, 220, 0.8) 100%) 40% 46% / 88% 2px no-repeat,
+    radial-gradient(closest-side, rgba(236, 214, 170, 0.85), rgba(236, 214, 170, 0)) 88% 100% / 40% 34% no-repeat;
+  animation: animalRunMarks 0.34s ease-out infinite;
+  pointer-events: none;
+}
+@keyframes animalRunMarks {
+  0%   { transform: translateX(16%) scaleX(0.6); opacity: 0; }
+  30%  { opacity: 0.95; }
+  100% { transform: translateX(-16%) scaleX(1.1); opacity: 0; }
+}
+
+.bear-body {
+  will-change: transform;
+}
+
+/* Truck */
+.truck-sprite,
+.plane-sprite,
+.well-sprite,
+.warehouse-sprite {
+  position: relative;
+  pointer-events: none;
+}
+.truck-sprite {
+  transform-origin: center bottom;
+}
+.truck-sprite i,
+.plane-sprite i,
+.well-sprite i {
+  pointer-events: none;
+}
+.truck-shadow,
+.tyre-shadow,
+.truck-gloss,
+.truck-headlamp,
+.truck-taillamp,
+.truck-wheel {
+  position: absolute;
+}
+.truck-shadow {
+  left: calc(3% + 4% * var(--sun, 1));
+  bottom: -7%;
+  width: 96%;
+  height: 29%;
+  background: radial-gradient(closest-side, rgba(38, 28, 12, 0.38) 0%, rgba(38, 28, 12, 0.32) 62%, rgba(38, 28, 12, 0) 100%);
+}
+.tyre-shadow {
+  bottom: -1%;
+  width: 26%;
+  height: 11%;
+  background: radial-gradient(closest-side, rgba(38, 28, 12, 0.38) 40%, rgba(38, 28, 12, 0) 100%);
+}
+.truck-body {
+  position: relative;
+  transform-origin: center bottom;
+}
+.truck-gloss {
+  left: 57%;
+  top: 19%;
+  width: 36%;
+  height: 40%;
+  background:
+    radial-gradient(ellipse 34% 9% at 30% 8%, rgba(255, 255, 255, 0.8), rgba(255, 255, 255, 0)),
+    radial-gradient(ellipse 24% 11% at 76% 84%, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0));
+}
+.truck-headlamp {
+  left: 87%;
+  top: 53%;
+  width: 11%;
+  height: 17%;
+  background: radial-gradient(closest-side, #fffef0 0%, rgba(255, 240, 160, 0.95) 38%, rgba(255, 226, 120, 0) 100%);
+  opacity: 0;
+}
+.truck-taillamp {
+  left: 1%;
+  top: 60%;
+  width: 11%;
+  height: 16%;
+  background: radial-gradient(closest-side, #ff8a75 0%, rgba(255, 40, 24, 0.95) 34%, rgba(255, 30, 16, 0) 100%);
+  opacity: 0;
+}
+.truck-wheel {
+  top: 67.5%;
+  width: 18.6%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: conic-gradient(rgba(224, 230, 236, 0.75), rgba(70, 74, 80, 0.55) 60deg, rgba(224, 230, 236, 0.75) 120deg, rgba(70, 74, 80, 0.55) 180deg, rgba(224, 230, 236, 0.75) 240deg, rgba(70, 74, 80, 0.55) 300deg, rgba(224, 230, 236, 0.75));
+  animation: millGearSpin 0.3s linear infinite;
+}
+.truck-sprite.is-driving .truck-body {
+  animation: truckSuspension 0.46s ease-in-out infinite;
+}
+.truck-sprite.is-driving .truck-headlamp,
+.truck-sprite.is-driving .truck-taillamp {
+  opacity: 1;
+}
+@keyframes truckSuspension {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  30%      { transform: translateY(-1.8px) rotate(-0.7deg); }
+  62%      { transform: translateY(0.4px) rotate(0.5deg); }
+  80%      { transform: translateY(-0.8px) rotate(0deg); }
+}
+
+/* Plane */
+.plane-sheen,
+.plane-prop,
+.plane-beacon,
+.plane-lamp {
+  position: absolute;
+}
+.plane-body {
+  position: relative;
+}
+.plane-sheen {
+  inset: 0;
+  background:
+    linear-gradient(9deg, rgba(255, 255, 255, 0) 42%, rgba(255, 255, 255, 0.6) 50%, rgba(255, 255, 255, 0) 58%) 62% 40% / 46% 26% no-repeat,
+    linear-gradient(-14deg, rgba(255, 255, 255, 0) 36%, rgba(255, 255, 255, 0.65) 50%, rgba(255, 255, 255, 0) 64%) 26% 66% / 34% 22% no-repeat;
+  -webkit-mask: url(/assets/environment/plane.png) center / contain no-repeat;
+  mask: url(/assets/environment/plane.png) center / contain no-repeat;
+}
+.plane-sprite.is-flying .plane-body {
+  animation: planeRock 3.2s ease-in-out infinite;
+}
+@keyframes planeRock {
+  0%, 100% { transform: translateY(0) rotate(-2deg); }
+  50%      { transform: translateY(-2px) rotate(2.2deg); }
+}
+.plane-prop {
+  left: 85.5%;
+  top: 27%;
+  width: 9%;
+  height: 60%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 255, 255, 0.3) 0%, rgba(214, 226, 236, 0.5) 70%, rgba(255, 224, 130, 0.75) 90%, rgba(255, 224, 130, 0) 100%);
+  animation: planePropBlur 0.12s linear infinite;
+}
+@keyframes planePropBlur {
+  0%, 100% { opacity: 1; transform: scaleX(1); }
+  50%      { opacity: 0.65; transform: scaleX(0.82); }
+}
+.plane-beacon {
+  width: 13%;
+  aspect-ratio: 1;
+  animation: planeBeacon 1.2s ease-in-out infinite;
+}
+.plane-beacon.is-green {
+  left: 14%;
+  top: 60%;
+  background: radial-gradient(closest-side, #eaffea 0%, #35e052 34%, rgba(40, 220, 80, 0) 100%);
+}
+.plane-beacon.is-red {
+  left: 82%;
+  top: 11%;
+  background: radial-gradient(closest-side, #ffeceb 0%, #ff3b30 34%, rgba(255, 40, 30, 0) 100%);
+  animation-delay: -0.6s;
+}
+@keyframes planeBeacon {
+  0%, 100% { opacity: 0.25; transform: scale(0.8); }
+  45%, 60% { opacity: 1; transform: scale(1.15); }
+}
+.plane-lamp {
+  left: 76%;
+  top: 66%;
+  width: 14%;
+  aspect-ratio: 1;
+  background: radial-gradient(closest-side, #ffffff 0%, rgba(255, 246, 196, 0.95) 32%, rgba(255, 238, 160, 0) 100%);
+}
+
+/* Parked plane on the farm only (menus also use this sprite). In flight GameBoard draws the shadow */
+.plane-parked-shadow {
+  display: none;
+}
+.stage-inner .plane-parked-shadow {
+  display: block;
+  position: absolute;
+  left: calc(20% + 8% * var(--sun, 1));
+  top: 70%;
+  width: 76%;
+  height: 36%;
+  background:
+    radial-gradient(ellipse 12% 20% at 53% 58%, rgba(38, 28, 12, 0.36) 30%, rgba(38, 28, 12, 0) 100%),
+    radial-gradient(closest-side, rgba(38, 28, 12, 0.38) 0%, rgba(38, 28, 12, 0.3) 55%, rgba(38, 28, 12, 0) 100%);
+}
+/* Parked shadow is handled directly by PlaneSprite; airborne shadow is conditionally rendered in GameBoard */
+
+/* Well and store */
+.building-shadow {
+  position: absolute;
+  background: radial-gradient(closest-side, rgba(38, 28, 12, 0.38) 0%, rgba(38, 28, 12, 0.33) 62%, rgba(38, 28, 12, 0) 100%);
+}
+.well-sprite .building-shadow {
+  left: 2%;
+  bottom: -2%;
+  width: 112%;
+  height: 48%;
+}
+.warehouse-sprite .building-shadow {
+  left: -1%;
+  bottom: -7%;
+  width: 110%;
+  height: 30%;
+}
+.well-water,
+.well-metal {
+  position: absolute;
+}
+.well-water {
+  left: 36%;
+  top: 31%;
+  width: 26%;
+  height: 13%;
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse 30% 26% at 34% 36%, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0)),
+    radial-gradient(closest-side, rgba(120, 206, 246, 0.85) 0%, rgba(70, 150, 200, 0.7) 78%, rgba(40, 90, 120, 0) 100%);
+  animation: wellGlint 3.6s ease-in-out infinite;
+}
+.well-sprite.is-watering .well-water {
+  animation-duration: 0.7s;
+}
+@keyframes wellGlint {
+  0%, 100% { opacity: 0.7; }
+  50%      { opacity: 1; }
+}
+.well-metal {
+  left: 69%;
+  top: 56%;
+  width: 14%;
+  height: 5%;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.85) 32%, rgba(255, 255, 255, 0) 60%);
+}
+
 /* Modal Backdrop */
 .modal-backdrop {
   position: fixed;
@@ -1584,6 +2177,9 @@ button.mill-static-btn:active:not(:disabled) {
   grid-template-columns: 1fr 1fr 0.95fr;
   gap: 10px;
   align-items: start;
+}
+.ship-grid--two {
+  grid-template-columns: 1fr 0.95fr;
 }
 
 @media (max-width: 720px) {
@@ -2125,14 +2721,15 @@ button.mill-static-btn:active:not(:disabled) {
 .game-layout.auto-landscape .ship-title { margin: 0 0 3px; font-size: 16px; line-height: 1.1; }
 .game-layout.auto-landscape .ship-busy-banner { padding: 2px 6px; margin-bottom: 3px; font-size: 10px; }
 .game-layout.auto-landscape .ship-grid { grid-template-columns: 1fr 1fr 0.95fr; gap: 5px; min-height: 0; overflow-y: auto; flex: 1; }
+.game-layout.auto-landscape .ship-grid--two { grid-template-columns: 1fr 0.95fr; }
 .game-layout.auto-landscape .ship-table { border-width: 2px; }
-.game-layout.auto-landscape .ship-table-head { padding: 2px 5px; font-size: 10px; }
-.game-layout.auto-landscape .ship-row { height: 20px; padding: 0 4px; gap: 3px; }
+.game-layout.auto-landscape .ship-table-head { padding: 3px 6px; font-size: 11px; }
+.game-layout.auto-landscape .ship-row { height: 32px; padding: 0 5px; gap: 4px; }
 .game-layout.auto-landscape .ship-row-item svg,
-.game-layout.auto-landscape .ship-row-item img { width: 15px !important; height: 15px !important; }
+.game-layout.auto-landscape .ship-row-item img { width: 20px !important; height: 20px !important; }
 .game-layout.auto-landscape .ship-row-qty,
-.game-layout.auto-landscape .ship-row-price { font-size: 10px; }
-.game-layout.auto-landscape .ship-mini-btn { min-width: 22px; height: 15px; padding: 0 4px; font-size: 9px; }
+.game-layout.auto-landscape .ship-row-price { font-size: 11px; }
+.game-layout.auto-landscape .ship-mini-btn { min-width: 38px; height: 26px; padding: 0 7px; font-size: 11px; }
 .game-layout.auto-landscape .ship-right-col { gap: 3px; }
 .game-layout.auto-landscape .ship-truck-bay { padding: 0 2px; gap: 2px; }
 .game-layout.auto-landscape .ship-truck-bay > div:has(img):not(.ship-crate-tray) { transform: scale(0.58); margin: -18px 0; }
@@ -2556,38 +3153,41 @@ button.mill-static-btn:active:not(:disabled) {
     overflow-y: auto;
     flex: 1;
   }
+  .ship-grid--two {
+    grid-template-columns: 1fr 0.95fr;
+  }
 
   .ship-table {
     border-width: 2px;
   }
 
   .ship-table-head {
-    padding: 2px 5px;
-    font-size: 10.5px;
+    padding: 3px 6px;
+    font-size: 11px;
   }
 
   .ship-row {
-    height: 21px;
-    padding: 0 4px;
-    gap: 3px;
+    height: 34px;
+    padding: 0 5px;
+    gap: 4px;
   }
 
   .ship-row-item svg,
   .ship-row-item img {
-    width: 16px !important;
-    height: 16px !important;
+    width: 22px !important;
+    height: 22px !important;
   }
 
   .ship-row-qty,
   .ship-row-price {
-    font-size: 10.5px;
+    font-size: 11px;
   }
 
   .ship-mini-btn {
-    min-width: 23px;
-    height: 16px;
-    padding: 0 4px;
-    font-size: 9.5px;
+    min-width: 40px;
+    height: 28px;
+    padding: 0 7px;
+    font-size: 11px;
   }
 
   .ship-right-col {

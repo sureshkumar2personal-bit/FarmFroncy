@@ -313,7 +313,7 @@ export function TruckModal({ state, onSend, onClose }) {
           </div>
         )}
 
-        <div className="ship-grid">
+        <div className={`ship-grid${midRows.length === 0 ? ' ship-grid--two' : ''}`}>
           <ShipTablePanel
             title="Products"
             rows={leftRows}
@@ -323,14 +323,16 @@ export function TruckModal({ state, onSend, onClose }) {
             onShipAll={(id) => loadProduct(id, 'all')}
           />
 
-          <ShipTablePanel
-            title="Products"
-            rows={midRows}
-            emptyRows={3}
-            disabled={truckBusy}
-            onShipOne={(id) => loadProduct(id, 1)}
-            onShipAll={(id) => loadProduct(id, 'all')}
-          />
+          {midRows.length > 0 && (
+            <ShipTablePanel
+              title="Products"
+              rows={midRows}
+              emptyRows={3}
+              disabled={truckBusy}
+              onShipOne={(id) => loadProduct(id, 1)}
+              onShipAll={(id) => loadProduct(id, 'all')}
+            />
+          )}
 
           <div className="ship-right-col">
             <ShipTablePanel

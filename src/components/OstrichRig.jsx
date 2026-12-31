@@ -307,13 +307,13 @@ export function OstrichRig({
   const s = isMoving ? Math.sin(walkPhase) : 0;
   const c = isMoving ? Math.cos(walkPhase) : 0;
 
-  // Long powerful bipedal stride (counter-angle legs when bowing forward to peck grass!)
+  // Long powerful bipedal stride (counter-angle legs when bowing deeply forward to peck grass!)
   const strideAmp = isRun ? 23 : isMoving ? 15 : 0;
-  const nearLegDeg = isEat ? -18 : -s * strideAmp;
-  const farLegDeg = isEat ? -21 : s * strideAmp;
+  const nearLegDeg = isEat ? -58 : -s * strideAmp;
+  const farLegDeg = isEat ? -58 : s * strideAmp;
 
-  const bodyBobY = isEat ? 4.5 : isMoving ? -Math.abs(s) * (isRun ? 3.5 : 1.8) : 0;
-  const bodyTilt = isEat ? 22 : isRun ? 5 + c * 2.1 : isMoving ? c * 1.2 : 0;
+  const bodyBobY = isEat ? 4.2 : isMoving ? -Math.abs(s) * (isRun ? 3.5 : 1.8) : 0;
+  const bodyTilt = isEat ? 58 : isRun ? 5 + c * 2.1 : isMoving ? c * 1.2 : 0;
 
   const tailDeg = isEat
     ? 8
@@ -325,10 +325,10 @@ export function OstrichRig({
 
   const wingDeg = producePop ? -5.5 : isRun ? Math.sin(walkPhase * 2) * 4.5 : isMoving ? Math.sin(walkPhase) * 2.0 : 0;
 
-  // 2-segment curved S-neck! Bows gracefully forward & down so the beak meets the grass line
-  const neckLowerDeg = isEat ? 106 : isRun ? 9 + c * 4.0 : isMoving ? c * 3.0 : 0;
-  const neckUpperDeg = isEat ? 12 : isRun ? 3.5 + c * 2.0 : isMoving ? c * 1.4 : 0;
-  const headDeg = isEat ? -24 : isRun ? -9 - c * 3.2 : isMoving ? -c * 2.4 : 0;
+  // 2-segment curved S-neck! Bows cleanly down so the beak kisses the grass baseline (y=118)
+  const neckLowerDeg = isEat ? 92 : isRun ? 9 + c * 4.0 : isMoving ? c * 3.0 : 0;
+  const neckUpperDeg = isEat ? 0 : isRun ? 3.5 + c * 2.0 : isMoving ? c * 1.4 : 0;
+  const headDeg = isEat ? -58 : isRun ? -9 - c * 3.2 : isMoving ? -c * 2.4 : 0;
 
   const shadowRx = Math.max(20, 26 - Math.abs(bodyBobY) * 1.1);
   const w = Math.round(size * 0.88);
@@ -425,8 +425,8 @@ export function OstrichRig({
           </g>
 
           {/* 2-Segment Articulated S-Neck + Poised Head & Beak */}
+          {isEat && <ellipse cx="64.5" cy="40.5" rx="4.2" ry="3.2" fill="#2c2928" />}
           <g transform={`rotate(${neckLowerDeg.toFixed(2)} 65 37)`}>
-            {isEat && <ellipse cx="65" cy="36.5" rx="4.2" ry="3.8" fill="#cfc7be" />}
             <g shapeRendering="crispEdges">
               <path fill={OUTLINE_COLOR} d={NECK_LOWER_OUTLINE} opacity="0.9" />
               {NECK_LOWER_LAYER}
@@ -451,9 +451,9 @@ export function OstrichRig({
                   </g>
                   {isEat && (
                     <g stroke="#d9ff7c" strokeWidth="1.5" strokeLinecap="round" fill="none">
-                      <path d="M77 6 L83 3" />
-                      <path d="M78 9 L84 11" />
-                      <path d="M75 12 L79 17" />
+                      <path d="M77 4 L83 0" />
+                      <path d="M78 7 L85 7" />
+                      <path d="M76 11 L81 15" />
                     </g>
                   )}
                 </g>

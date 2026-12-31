@@ -65,7 +65,6 @@ export function ItemIcon({ id, size = 28 }) {
           objectFit: 'contain',
           display: 'block',
           pointerEvents: 'none',
-          filter: 'drop-shadow(0 1.5px 1.5px rgba(0, 0, 0, 0.25))',
         }}
       />
     );
@@ -308,19 +307,68 @@ export const ANIMAL_RIGS = {
 
 export const MULTI_DIR_ANIMALS = new Set(['cow', 'ostrich', 'pig', 'chicken', 'cat', 'dog']);
 
+// Painted sprite plus two static light overlays cut to its own outline: a sunlit upper-left
+// rim and a body shade. `facing` is the mirror applied outside, so the light stays upper-left.
+function SunLight({ src, facing = 1 }) {
+  const vars = { '--src': `url(${src})`, '--sun': facing < 0 ? -1 : 1 };
+  return (
+    <>
+      <i className="sun-shade" aria-hidden="true" style={vars} />
+      <i className="sun-rim" aria-hidden="true" style={vars} />
+    </>
+  );
+}
+
+// Adds roof/metal light to a mill, and draws its ready/working halo as a gradient (.mill-sprite)
+function litMill(Rig, image) {
+  return function LitMill({ size = 108, processing = false, canTrigger = false }) {
+    return (
+      <div
+        className={`mill-sprite${processing ? ' is-working' : canTrigger ? ' is-ready' : ''}`}
+        style={{ width: size, height: size }}
+      >
+        <Rig size={size} processing={processing} canTrigger={canTrigger} />
+        <SunLight src={`/assets/factories/${image}.png`} />
+      </div>
+    );
+  };
+}
+
 export const FACTORY_RIGS = {
-  powderPlant: PowderPlantRig,
-  bakery: BakeryRig,
-  confectionery: ConfectioneryRig,
-  meatCutter: MeatCutterRig,
-  smokehouse: SmokehouseRig,
-  packingPlant: PackingPlantRig,
-  separator: SeparatorRig,
-  cheeseFactory: CheeseMillRig,
-  fanFactory: FanFactoryRig,
-  hatStudio: HatStudioRig,
-  atelier: AtelierRig,
+  powderPlant: litMill(PowderPlantRig, 'powder-plant'),
+  bakery: litMill(BakeryRig, 'bakery'),
+  confectionery: litMill(ConfectioneryRig, 'confectionery'),
+  meatCutter: litMill(MeatCutterRig, 'meat-cutter'),
+  smokehouse: litMill(SmokehouseRig, 'smokehouse'),
+  packingPlant: litMill(PackingPlantRig, 'packing-plant'),
+  separator: litMill(SeparatorRig, 'separator'),
+  cheeseFactory: litMill(CheeseMillRig, 'cheese-mill'),
+  fanFactory: litMill(FanFactoryRig, 'fan-factory'),
+  hatStudio: litMill(HatStudioRig, 'hat-studio'),
+  atelier: litMill(AtelierRig, 'atelier'),
 };
+
+// Gradients that .animal-sprite CSS paints onto the rigs' own outline and shadow shapes
+const ANIMAL_LIGHT_DEFS = (
+  <svg className="animal-light-defs" width="0" height="0" aria-hidden="true">
+    <defs>
+      {[['sun-line', 0], ['sun-line-flip', 1]].map(([id, x]) => (
+        <linearGradient key={id} id={id} x1={x} y1="0" x2={1 - x} y2="1">
+          <stop offset="0" stopColor="#d6b888" />
+          <stop offset="0.22" stopColor="#946c42" />
+          <stop offset="0.45" stopColor="#462814" />
+          <stop offset="0.85" stopColor="#261408" />
+          <stop offset="1" stopColor="#5e3a1c" />
+        </linearGradient>
+      ))}
+      <radialGradient id="sun-contact">
+        <stop offset="0" stopColor="rgb(38,28,12)" stopOpacity="0.38" />
+        <stop offset="0.55" stopColor="rgb(38,28,12)" stopOpacity="0.28" />
+        <stop offset="1" stopColor="rgb(38,28,12)" stopOpacity="0" />
+      </radialGradient>
+    </defs>
+  </svg>
+);
 
 const ANIMAL_IMAGES = {};
 
@@ -334,11 +382,12 @@ export function AnimalSprite({
   barkPhase = 0,
   producePop = false,
   dir = 'right',
+  grounded = false, // in the farm scene: draws contact shadow, sun light and hungry glow
 }) {
   const s = size;
   const Rig = ANIMAL_RIGS[type];
   if (Rig) {
-    return (
+    const rig = (
       <Rig
         size={s}
         hungry={hungry}
@@ -349,6 +398,18 @@ export function AnimalSprite({
         producePop={producePop}
         dir={dir}
       />
+    );
+    if (!grounded) return rig;
+    const flip = dir === 'left';
+    return (
+      <div
+        className={`animal-sprite${hungry ? ' is-hungry' : ''}`}
+        style={{ '--sun': flip ? -1 : 1, '--sun-line': `url(#${flip ? 'sun-line-flip' : 'sun-line'})` }}
+      >
+        {ANIMAL_LIGHT_DEFS}
+        <i className="animal-shadow" aria-hidden="true" />
+        {rig}
+      </div>
     );
   }
   if (ANIMAL_IMAGES[type]) {
@@ -451,8 +512,49 @@ export function AnimalSprite({
   );
 }
 
-export function BearSprite({ type, size = 56, inIcon = false }) {
+export function BearSprite({
+  type,
+  size = 56,
+  inIcon = false,
+  walkPhase = 0,
+  state = 'roaming',
+  landSquash = 0,
+  facing = 1, // the mirror GameBoard applies around this sprite, so light stays upper-left
+}) {
   const src = BEAR_IMAGES[type] || BEAR_IMAGES.grizzly;
+  const isFalling = !inIcon && state === 'falling';
+  const isWalking = !inIcon && state === 'roaming';
+
+  const s = Math.sin(walkPhase);
+  const absS = Math.abs(s);
+
+  // Heavy lumbering bear stride: bouncy lift + rolling shoulder sway + weighty step squash
+  let bobY = 0;
+  let tiltDeg = 0;
+  let sx = 1;
+  let sy = 1;
+  let shadowScale = 1;
+  let shadowOpacity = 0.32;
+
+  if (isFalling) {
+    tiltDeg = Math.sin(walkPhase * 1.1) * 5.5;
+    shadowOpacity = 0.16;
+    shadowScale = 0.65;
+  } else if (landSquash > 0) {
+    const k = Math.min(1, landSquash / 0.28);
+    sx = 1 + 0.22 * k;
+    sy = 1 - 0.22 * k;
+    shadowScale = 1 + 0.18 * k;
+    shadowOpacity = 0.42;
+  } else if (isWalking) {
+    bobY = -absS * (size * 0.085);
+    tiltDeg = s * 6.5;
+    sx = 1 + (0.5 - absS) * 0.08;
+    sy = 1 - (0.5 - absS) * 0.08;
+    shadowScale = Math.max(0.76, 1 - absS * 0.2);
+    shadowOpacity = 0.34 - absS * 0.08;
+  }
+
   return (
     <div
       style={{
@@ -471,151 +573,147 @@ export function BearSprite({ type, size = 56, inIcon = false }) {
             position: 'absolute',
             bottom: Math.round(size * 0.04),
             left: '50%',
-            width: Math.round(size * 0.72),
-            height: Math.round(size * 0.16),
+            width: Math.round(size * 0.74),
+            height: Math.round(size * 0.17),
             borderRadius: '50%',
-            background: 'rgba(28, 18, 6, 0.32)',
-            transform: 'translateX(-50%)',
+            background:
+              'radial-gradient(closest-side, rgb(38, 28, 12) 0%, rgba(38, 28, 12, 0.72) 58%, rgba(38, 28, 12, 0) 100%)',
+            opacity: Math.min(0.38, shadowOpacity + 0.04).toFixed(2),
+            transform: `translateX(${-50 + (facing < 0 ? -6 : 6)}%) scale(${(shadowScale * 1.18).toFixed(3)}, ${(shadowScale * 1.3).toFixed(3)})`,
             pointerEvents: 'none',
           }}
         />
       )}
-      <img
-        src={src}
-        alt={type}
-        width={size}
-        height={size}
-        draggable={false}
+      <div
+        className={inIcon ? undefined : 'bear-body'}
         style={{
           position: 'relative',
           width: size,
           height: size,
-          objectFit: 'contain',
-          display: 'block',
-          filter: 'drop-shadow(0 2px 2px rgba(0, 0, 0, 0.24))',
+          transform: inIcon
+            ? 'none'
+            : `translateY(${bobY.toFixed(2)}px) rotate(${tiltDeg.toFixed(2)}deg) scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`,
+          transformOrigin: 'center bottom',
         }}
-      />
+      >
+        <img
+          src={src}
+          alt={type}
+          width={size}
+          height={size}
+          draggable={false}
+          style={{ width: size, height: size, objectFit: 'contain', display: 'block' }}
+        />
+        {!inIcon && <SunLight src={src} facing={facing} />}
+      </div>
     </div>
   );
 }
 
 export function TruckSprite({ size = 82, facing = 1, driving = false }) {
   const height = Math.round(size * 0.68);
+  const src = '/assets/environment/truck.png';
   return (
     <div
-      style={{
-        width: size,
-        height,
-        transform: `scaleX(${facing})`,
-        transformOrigin: 'center bottom',
-        pointerEvents: 'none',
-      }}
+      className={`truck-sprite${driving ? ' is-driving' : ''}`}
+      style={{ width: size, height, transform: `scaleX(${facing})`, '--sun': facing < 0 ? -1 : 1 }}
     >
-      <img
-        src="/assets/environment/truck.png"
-        alt="Market Truck"
-        width={size}
-        height={height}
-        draggable={false}
-        style={{
-          width: size,
-          height,
-          objectFit: 'contain',
-          display: 'block',
-          filter: 'drop-shadow(0 4px 4px rgba(0, 0, 0, 0.34))',
-          animation: driving ? 'truckDrive 0.28s ease-in-out infinite' : 'none',
-          transformOrigin: 'center bottom',
-        }}
-      />
-    </div>
-  );
-}
-
-export function PlaneSprite({ size = 82, facing = 1, flying = false }) {
-  const height = Math.round(size * 0.6);
-  return (
-    <div
-      style={{
-        position: 'relative',
-        width: size,
-        height,
-        transform: `scaleX(${facing})`,
-        transformOrigin: 'center center',
-        pointerEvents: 'none',
-      }}
-    >
-      <img
-        src="/assets/environment/plane.png"
-        alt="Cargo Plane"
-        width={size}
-        height={height}
-        draggable={false}
-        style={{
-          width: size,
-          height,
-          objectFit: 'contain',
-          display: 'block',
-          filter: 'drop-shadow(0 5px 5px rgba(0, 0, 0, 0.28))',
-        }}
-      />
-      {/* Subtle blurred propeller spin arc while airborne */}
-      {flying && (
-        <div
-          style={{
-            position: 'absolute',
-            right: '11%',
-            top: '36%',
-            width: '8%',
-            height: '44%',
-            borderRadius: '50%',
-            background: 'radial-gradient(ellipse, rgba(255,255,255,0.65) 0%, rgba(180,200,215,0.28) 65%, transparent 100%)',
-            animation: 'factoryWindowGlow 0.14s linear infinite',
-            pointerEvents: 'none',
-          }}
+      <i className="truck-shadow" aria-hidden="true" />
+      <i className="tyre-shadow" aria-hidden="true" style={{ left: '14%' }} />
+      <i className="tyre-shadow" aria-hidden="true" style={{ left: '65.5%' }} />
+      <div className="truck-body">
+        <img
+          src={src}
+          alt="Market Truck"
+          width={size}
+          height={height}
+          draggable={false}
+          style={{ width: size, height, objectFit: 'contain', display: 'block' }}
         />
+        <SunLight src={src} facing={facing} />
+        <i className="truck-gloss" aria-hidden="true" />
+        <i className="truck-headlamp" aria-hidden="true" />
+        <i className="truck-taillamp" aria-hidden="true" />
+      </div>
+      {driving && (
+        <>
+          <i className="truck-wheel" aria-hidden="true" style={{ left: '16.2%' }} />
+          <i className="truck-wheel" aria-hidden="true" style={{ left: '67.4%' }} />
+        </>
       )}
     </div>
   );
 }
 
-export function WellSprite({ size = 84 }) {
+export function PlaneSprite({ size = 82, facing = 1, flying = false, bank = 0 }) {
+  const height = Math.round(size * 0.6);
+  const src = '/assets/environment/plane.png';
   return (
-    <img
-      src="/assets/environment/well.png"
-      alt="Water Well"
-      width={size}
-      height={size}
-      draggable={false}
-      style={{
-        width: size,
-        height: size,
-        objectFit: 'contain',
-        display: 'block',
-        pointerEvents: 'none',
-        filter: 'drop-shadow(0 5px 5px rgba(0, 0, 0, 0.32))',
-      }}
-    />
+    <div
+      className={`plane-sprite${flying ? ' is-flying' : ''}`}
+      style={{ width: size, height, transform: `scaleX(${facing}) rotate(${bank}deg)`, '--sun': facing < 0 ? -1 : 1 }}
+    >
+      {!flying && <i className="plane-parked-shadow" aria-hidden="true" />}
+      <div className="plane-body">
+        <img
+          src={src}
+          alt="Cargo Plane"
+          width={size}
+          height={height}
+          draggable={false}
+          style={{ width: size, height, objectFit: 'contain', display: 'block' }}
+        />
+        <SunLight src={src} facing={facing} />
+        <i className="plane-sheen" aria-hidden="true" />
+        {flying && (
+          <>
+            <i className="plane-prop" aria-hidden="true" />
+            <i className="plane-beacon is-green" aria-hidden="true" />
+            <i className="plane-beacon is-red" aria-hidden="true" />
+            <i className="plane-lamp" aria-hidden="true" />
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function WellSprite({ size = 84, watering = false }) {
+  const src = '/assets/environment/well.png';
+  return (
+    <div className={`well-sprite${watering ? ' is-watering' : ''}`} style={{ width: size, height: size }}>
+      <i className="building-shadow" aria-hidden="true" />
+      <img
+        src={src}
+        alt="Water Well"
+        width={size}
+        height={size}
+        draggable={false}
+        style={{ position: 'relative', width: size, height: size, objectFit: 'contain', display: 'block' }}
+      />
+      <SunLight src={src} />
+      <i className="well-water" aria-hidden="true" />
+      <i className="well-metal" aria-hidden="true" />
+    </div>
   );
 }
 
 export function WarehouseSprite({ size = 144 }) {
   const height = Math.round(size * 0.74);
+  const src = '/assets/environment/warehouse.png';
   return (
-    <img
-      src="/assets/environment/warehouse.png"
-      alt="Store Warehouse"
-      width={size}
-      height={height}
-      draggable={false}
-      style={{
-        width: size,
-        height,
-        objectFit: 'contain',
-        display: 'block',
-        pointerEvents: 'none',
-        filter: 'drop-shadow(0 5px 5px rgba(0, 0, 0, 0.34))',
-      }}
-    />
+    <div className="warehouse-sprite" style={{ width: size, height }}>
+      <i className="building-shadow" aria-hidden="true" />
+      <img
+        src={src}
+        alt="Store Warehouse"
+        width={size}
+        height={height}
+        draggable={false}
+        style={{ position: 'relative', width: size, height, objectFit: 'contain', display: 'block' }}
+      />
+      <SunLight src={src} />
+    </div>
   );
 }
 

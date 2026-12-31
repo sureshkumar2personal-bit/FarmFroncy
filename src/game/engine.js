@@ -761,6 +761,10 @@ export function stepGame(state, rawDt) {
           ty: by,
           dropZ: 240,
           state: 'falling',
+          walkPhase: 0,
+          landSquashTimer: 0,
+          stepPuffTimer: 0,
+          flipHoldTimer: 0,
           cageProgress: 0,
           shakeTimer: 0,
           actionCooldown: 1.5,
@@ -774,13 +778,19 @@ export function stepGame(state, rawDt) {
   // Update bears
   for (const bear of state.bears) {
     if (bear.shakeTimer > 0) bear.shakeTimer = Math.max(0, bear.shakeTimer - dt);
+    if (bear.landSquashTimer > 0) bear.landSquashTimer = Math.max(0, bear.landSquashTimer - dt);
+    if (bear.flipHoldTimer > 0) bear.flipHoldTimer = Math.max(0, bear.flipHoldTimer - dt);
     if (bear.state === 'falling') {
       bear.dropZ -= 180 * dt;
+      bear.walkPhase = (bear.walkPhase || 0) + dt * 3.2;
       if (bear.dropZ <= 0) {
         bear.dropZ = 0;
         bear.state = 'roaming';
+        bear.landSquashTimer = 0.28;
         state.effects.shake = 7;
         sfx.bearDrop();
+        addPuff(state, bear.x - 14, bear.y + 12, 'rgba(220, 198, 152, 0.9)', 14);
+        addPuff(state, bear.x + 14, bear.y + 12, 'rgba(220, 198, 152, 0.9)', 14);
         // Squash grass on landing
         const li = cellIndexAt(bear.x, bear.y);
         if (li >= 0) state.grass[li] = Math.max(0, state.grass[li] - 60);
@@ -813,9 +823,23 @@ export function stepGame(state, rawDt) {
     const dy = bear.ty - bear.y;
     const dist = Math.hypot(dx, dy);
     if (dist > 10) {
-      bear.x += (dx / dist) * bDef.speed * dt;
-      bear.y += (dy / dist) * bDef.speed * dt;
-      if (Math.abs(dx) > 8) bear.facing = dx >= 0 ? 1 : -1;
+      const moveDist = bDef.speed * dt;
+      bear.x += (dx / dist) * moveDist;
+      bear.y += (dy / dist) * moveDist;
+      bear.walkPhase = (bear.walkPhase || 0) + moveDist * 0.22;
+      if (Math.abs(dx) > 8 && bear.flipHoldTimer <= 0) {
+        const nextFacing = dx >= 0 ? 1 : -1;
+        if (nextFacing !== bear.facing) {
+          bear.facing = nextFacing;
+          bear.flipHoldTimer = 0.28;
+        }
+      }
+      // Subtle heavy paw-stomp dust puff while lumbering
+      bear.stepPuffTimer = (bear.stepPuffTimer || 0) - dt;
+      if (bear.stepPuffTimer <= 0) {
+        bear.stepPuffTimer = 0.34;
+        addPuff(state, bear.x - bear.facing * 12, bear.y + 18, 'rgba(214, 190, 146, 0.72)', 8);
+      }
     } else {
       bear.tx = m.x + 50 + Math.random() * (m.w - 100);
       bear.ty = m.y + 50 + Math.random() * (m.h - 100);
