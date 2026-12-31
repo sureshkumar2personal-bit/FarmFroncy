@@ -33,7 +33,8 @@ import {
 } from './components/Modals.jsx';
 import { AnimalSprite, ItemIcon } from './components/Icons.jsx';
 
-const SAVE_KEY = 'farm_frency_2_save_v1';
+const SAVE_KEY = 'farm_frency_2_save_v2';
+const LEGACY_SAVE_KEY = 'farm_frency_2_save_v1';
 
 const DEFAULT_SAVE = {
   stars: 2, // Start with 2 bonus stars so players can try the Shop early!
@@ -50,13 +51,25 @@ const DEFAULT_SAVE = {
 function loadSave() {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
-    if (!raw) return DEFAULT_SAVE;
-    const parsed = JSON.parse(raw);
-    return {
-      stars: typeof parsed.stars === 'number' ? parsed.stars : 0,
-      upgrades: { ...DEFAULT_SAVE.upgrades, ...(parsed.upgrades || {}) },
-      levels: parsed.levels || {},
-    };
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return {
+        stars: typeof parsed.stars === 'number' ? parsed.stars : 0,
+        upgrades: { ...DEFAULT_SAVE.upgrades, ...(parsed.upgrades || {}) },
+        levels: parsed.levels || {},
+      };
+    }
+    // Migrate stars & shop upgrades from the old 12-level campaign without carrying over stale level medals
+    const legacyRaw = localStorage.getItem(LEGACY_SAVE_KEY);
+    if (legacyRaw) {
+      const legacy = JSON.parse(legacyRaw);
+      return {
+        stars: typeof legacy.stars === 'number' ? Math.max(2, legacy.stars) : 2,
+        upgrades: { ...DEFAULT_SAVE.upgrades, ...(legacy.upgrades || {}) },
+        levels: {},
+      };
+    }
+    return DEFAULT_SAVE;
   } catch {
     return DEFAULT_SAVE;
   }
@@ -110,7 +123,10 @@ export default function App() {
       }
     };
     tryLock();
+    let triedOnClick = false;
     const onFirstTouch = () => {
+      if (triedOnClick) return;
+      triedOnClick = true;
       if (checkMobilePortrait()) {
         const el = document.documentElement;
         if (el.requestFullscreen && !document.fullscreenElement) {
@@ -120,8 +136,8 @@ export default function App() {
         }
       }
     };
-    window.addEventListener('pointerdown', onFirstTouch, { once: true, passive: true });
-    return () => window.removeEventListener('pointerdown', onFirstTouch);
+    window.addEventListener('click', onFirstTouch, { passive: true });
+    return () => window.removeEventListener('click', onFirstTouch);
   }, []);
 
   // Live simulation stored in ref for smooth 60fps updates; tick triggers lightweight UI re-renders.
@@ -170,6 +186,26 @@ export default function App() {
       gameRef.current.paused = manualPaused || Boolean(modal) || mobileMenuOpen;
     }
   }, [manualPaused, modal, mobileMenuOpen]);
+
+  // Auto-pause on tab hide / phone call / app switch so gameplay never resumes unexpectedly
+  useEffect(() => {
+    const onHidden = () => {
+      if (document.visibilityState === 'hidden' && screen === 'game' && gameRef.current?.status === 'playing') {
+        setManualPaused(true);
+      }
+    };
+    const onPageHide = () => {
+      if (screen === 'game' && gameRef.current?.status === 'playing') {
+        setManualPaused(true);
+      }
+    };
+    document.addEventListener('visibilitychange', onHidden);
+    window.addEventListener('pagehide', onPageHide);
+    return () => {
+      document.removeEventListener('visibilitychange', onHidden);
+      window.removeEventListener('pagehide', onPageHide);
+    };
+  }, [screen]);
 
   // Main requestAnimationFrame game loop (20Hz UI sync, zero churn on save changes)
   useEffect(() => {
@@ -405,7 +441,11 @@ export default function App() {
           <button
             className="btn-red desktop-hud-util"
             style={{ padding: '7px 11px', fontSize: 12.5 }}
-            onClick={() => { sfx.click(); setManualPaused(false); setModal(null); setScreen('map'); }}
+            onClick={() => {
+              sfx.click();
+              if (st.status === 'playing' && !window.confirm('Leave this level and return to the Map? Progress in this run will be lost.')) return;
+              setManualPaused(false); setModal(null); setScreen('map');
+            }}
           >
             Map
           </button>
@@ -479,7 +519,11 @@ export default function App() {
               </button>
               <button
                 className="btn-red"
-                onClick={() => { sfx.click(); setMobileMenuOpen(false); setManualPaused(false); setModal(null); setScreen('map'); }}
+                onClick={() => {
+                  sfx.click();
+                  if (st.status === 'playing' && !window.confirm('Leave this level and return to the Map? Progress in this run will be lost.')) return;
+                  setMobileMenuOpen(false); setManualPaused(false); setModal(null); setScreen('map');
+                }}
               >
                 Map
               </button>
@@ -491,6 +535,7 @@ export default function App() {
       {/* Main Playable Farm Stage */}
       <GameBoard
         state={st}
+        isPaused={manualPaused || Boolean(modal) || mobileMenuOpen || st.status !== 'playing'}
         isManuallyPaused={manualPaused && !modal && st.status === 'playing'}
         onResume={() => setManualPaused(false)}
         onWater={(x, y) => { waterGround(st, x, y); forceRender(); }}

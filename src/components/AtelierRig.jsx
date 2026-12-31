@@ -9,7 +9,7 @@ export function AtelierRig({ size = 108, processing = false, canTrigger = false 
   const filter = canTrigger
     ? 'drop-shadow(0 0 9px rgba(118, 255, 3, 0.92)) drop-shadow(0 5px 5px rgba(0, 0, 0, 0.34))'
     : processing
-    ? 'drop-shadow(0 0 12px rgba(236, 64, 122, 0.85)) drop-shadow(0 5px 5px rgba(0, 0, 0, 0.34))'
+    ? 'drop-shadow(0 0 12px rgba(100, 116, 139, 0.9)) drop-shadow(0 5px 5px rgba(0, 0, 0, 0.34))'
     : 'drop-shadow(0 5px 5px rgba(0, 0, 0, 0.32))';
 
   return (

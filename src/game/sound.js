@@ -1,7 +1,14 @@
 // Synthesized Web Audio sound effects (zero external assets required).
 
+const MUTE_KEY = 'farmfrency_muted';
 let audioCtx = null;
-let muted = false;
+let muted = (() => {
+  try {
+    return typeof window !== 'undefined' && window.localStorage?.getItem(MUTE_KEY) === '1';
+  } catch {
+    return false;
+  }
+})();
 
 function getCtx() {
   if (muted) return null;
@@ -9,14 +16,19 @@ function getCtx() {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (AC) audioCtx = new AC();
   }
-  if (audioCtx && audioCtx.state === 'suspended') {
+  if (audioCtx && audioCtx.state !== 'running') {
     audioCtx.resume().catch(() => {});
   }
   return audioCtx;
 }
 
 export function setMuted(val) {
-  muted = val;
+  muted = Boolean(val);
+  try {
+    window.localStorage?.setItem(MUTE_KEY, muted ? '1' : '0');
+  } catch {
+    // ignore storage quota/privacy errors
+  }
 }
 
 export function isMuted() {

@@ -17,8 +17,16 @@ import {
 import { AnimalSprite, ItemIcon, BearSprite, StarIcon, MedalBadge, TruckSprite, PlaneSprite, ShopUpgradeIcon } from './Icons.jsx';
 
 function Backdrop({ onClose, children, wide = false }) {
+  const openedAtRef = React.useRef(Date.now());
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <div
+      className="modal-backdrop"
+      onClick={() => {
+        // Guard against double-tap on Plane/Truck immediately dismissing the modal
+        if (Date.now() - openedAtRef.current < 350) return;
+        onClose();
+      }}
+    >
       <div
         className={`parchment-panel modal-card ${wide ? 'wide' : ''}`}
         onClick={(e) => e.stopPropagation()}
@@ -111,6 +119,7 @@ export function TruckModal({ state, onSend, onClose }) {
   const truckBusy = state.truck.status !== 'idle';
   const [cargo, setCargo] = useState({});
   const [animalCargo, setAnimalCargo] = useState({});
+  const [loadHint, setLoadHint] = useState('');
 
   // Group live farm animals by type
   const animalCounts = useMemo(() => {
@@ -177,7 +186,8 @@ export function TruckModal({ state, onSend, onClose }) {
     setAnimalCargo(next);
   };
 
-  // Auto-load highest value-per-slot warehouse products (never auto-sells live farm animals!)
+  // Auto-load highest value-per-slot surplus warehouse products
+  // (never auto-sells live farm animals, imports, or items needed for unfinished collect goals!)
   const loadBest = () => {
     if (truckBusy) return;
     const nextCargo = {};
@@ -185,23 +195,53 @@ export function TruckModal({ state, onSend, onClose }) {
     for (const [t, c] of Object.entries(animalCargo)) {
       used += c * getAnimalCargoSize(t);
     }
+    // Reserve ingredients needed for unfinished collect goals (including direct inputs of goal factories)
+    const reserved = {};
+    const reserve = (itemId, qty) => {
+      if (!itemId || qty <= 0) return;
+      reserved[itemId] = (reserved[itemId] || 0) + qty;
+    };
+    const findFactory = (outputId) => Object.values(FACTORIES).find((f) => f.output === outputId);
+    const reserveTree = (itemId, qty, depth = 0) => {
+      if (!itemId || qty <= 0 || depth > 4) return;
+      reserve(itemId, qty);
+      const f = findFactory(itemId);
+      if (f) {
+        for (const inp of f.inputs) reserveTree(inp, qty, depth + 1);
+      }
+    };
+    for (const g of state.level.goals || []) {
+      if (g.type === 'collect') {
+        const have = state.stats?.collected?.[g.item] || 0;
+        const need = Math.max(0, g.target - have);
+        if (need > 0) reserveTree(g.item, need);
+      }
+    }
+
     const candidates = Object.entries(state.warehouse)
-      .filter(([id, have]) => ITEMS[id] && have > 0 && ITEMS[id].sell > 0)
+      .filter(([id, have]) => ITEMS[id] && have > 0 && ITEMS[id].sell > 0 && ITEMS[id].category !== 'import')
+      .map(([id, have]) => [id, Math.max(0, have - (reserved[id] || 0))])
+      .filter(([, sellable]) => sellable > 0)
       .sort((a, b) => {
         const ra = ITEMS[a[0]].sell / (ITEMS[a[0]].size || 1);
         const rb = ITEMS[b[0]].sell / (ITEMS[b[0]].size || 1);
         if (rb !== ra) return rb - ra;
         return ITEMS[b[0]].sell - ITEMS[a[0]].sell;
       });
-    for (const [id, have] of candidates) {
+    for (const [id, sellable] of candidates) {
       const sz = ITEMS[id].size || 1;
-      const canFit = Math.min(have, Math.floor((truckStats.capacity - used) / sz));
+      const canFit = Math.min(sellable, Math.floor((truckStats.capacity - used) / sz));
       if (canFit > 0) {
         nextCargo[id] = canFit;
         used += canFit * sz;
       }
     }
     setCargo(nextCargo);
+    if (Object.keys(nextCargo).length === 0 && hasLoadableProducts) {
+      setLoadHint('Saving items for your goal!');
+    } else {
+      setLoadHint('');
+    }
   };
 
   const hasLoadableProducts = Object.entries(state.warehouse).some(
@@ -262,7 +302,10 @@ export function TruckModal({ state, onSend, onClose }) {
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="ship-scroll" onClick={(e) => e.stopPropagation()}>
-        <h2 className="ship-title">Ship products</h2>
+        <div className="modal-header" style={{ marginBottom: 8, paddingBottom: 6 }}>
+          <h2 className="ship-title" style={{ margin: 0 }}>Ship products</h2>
+          <button className="icon-close" onClick={onClose} aria-label="Close">×</button>
+        </div>
 
         {truckBusy && (
           <div className="ship-busy-banner">
@@ -274,7 +317,7 @@ export function TruckModal({ state, onSend, onClose }) {
           <ShipTablePanel
             title="Products"
             rows={leftRows}
-            emptyRows={10}
+            emptyRows={3}
             disabled={truckBusy}
             onShipOne={(id) => loadProduct(id, 1)}
             onShipAll={(id) => loadProduct(id, 'all')}
@@ -283,7 +326,7 @@ export function TruckModal({ state, onSend, onClose }) {
           <ShipTablePanel
             title="Products"
             rows={midRows}
-            emptyRows={10}
+            emptyRows={3}
             disabled={truckBusy}
             onShipOne={(id) => loadProduct(id, 1)}
             onShipAll={(id) => loadProduct(id, 'all')}
@@ -303,7 +346,7 @@ export function TruckModal({ state, onSend, onClose }) {
             <div className="ship-truck-bay">
               <div className="ship-crate-tray" aria-label="Loaded cargo">
                 {loadedCrates.length === 0 ? (
-                  <span className="ship-tray-hint">Click 1 or all to load</span>
+                  <span className="ship-tray-hint">Tap 1 or all to load</span>
                 ) : (
                   loadedCrates.map((cr, idx) => (
                     <button
@@ -329,7 +372,7 @@ export function TruckModal({ state, onSend, onClose }) {
                 <span className="ship-total-val">{totalCash}</span>
               </div>
               <div className="ship-cap-note">
-                Cargo: {usedCap}/{truckStats.capacity} · Trip: {truckStats.tripTime}s
+                {loadHint ? <span style={{ color: '#8a4b08', fontWeight: 800 }}>{loadHint}</span> : `Cargo: ${usedCap}/${truckStats.capacity} · Trip: ${truckStats.tripTime}s`}
               </div>
             </div>
           </div>
@@ -344,17 +387,18 @@ export function TruckModal({ state, onSend, onClose }) {
           >
             Load Best
           </button>
-          <button className="ship-pill-blue" onClick={onClose}>
+          <button className="btn-red" style={{ minWidth: 96, padding: '8px 18px', fontSize: 13.5, borderRadius: 99 }} onClick={onClose}>
             Cancel
           </button>
           <button
-            className="ship-pill-blue"
+            className="btn-green"
+            style={{ minWidth: 112, padding: '8px 20px', fontSize: 14, borderRadius: 99 }}
             disabled={truckBusy || loadedCrates.length === 0}
             onClick={() => {
               if (onSend(cargo, animalCargo)) onClose();
             }}
           >
-            OK
+            Send 🚚
           </button>
         </div>
       </div>
@@ -422,9 +466,9 @@ export function PlaneModal({ state, onSend, onClose }) {
                 </div>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <button className="btn-red" style={{ width: 28, height: 28 }} onClick={() => add(id, -1)}>-</button>
-                <span style={{ minWidth: 24, textAlign: 'center', fontWeight: 900 }}>{sel}</span>
-                <button className="btn-blue" style={{ width: 28, height: 28 }} onClick={() => add(id, 1)}>+</button>
+                <button className="btn-red" style={{ width: 44, height: 44, fontSize: 20 }} onClick={() => add(id, -1)} aria-label={`Remove 1 ${def.name}`}>−</button>
+                <span style={{ minWidth: 26, textAlign: 'center', fontWeight: 900, fontSize: 16 }}>{sel}</span>
+                <button className="btn-blue" style={{ width: 44, height: 44, fontSize: 20 }} onClick={() => add(id, 1)} aria-label={`Add 1 ${def.name}`}>+</button>
               </div>
             </div>
           );

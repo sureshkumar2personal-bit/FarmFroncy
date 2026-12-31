@@ -283,7 +283,7 @@ export function PigRig({
           : isIdle
           ? 'animalIdleBreathe 2.3s ease-in-out infinite'
           : 'none',
-        transformOrigin: '52px 115px',
+        transformOrigin: 'center bottom',
       }}
     >
       {/* Far-side legs (rooted cleanly at top thigh/shoulder seam behind body) */}

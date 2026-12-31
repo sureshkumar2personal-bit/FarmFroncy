@@ -317,7 +317,7 @@ export function CowRig({
           : isIdle
           ? 'animalIdleBreathe 2.6s ease-in-out infinite'
           : 'none',
-        transformOrigin: '54px 120px',
+        transformOrigin: 'center bottom',
       }}
     >
       {/* Far-side legs (drawn behind body; slim joint caps tucked cleanly inside hip/shoulder) */}

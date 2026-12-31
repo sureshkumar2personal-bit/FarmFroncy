@@ -14,8 +14,11 @@
 
 * {
   box-sizing: border-box;
+  -webkit-user-select: none;
   user-select: none;
   -webkit-user-drag: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
 }
 
 html, body, #root {
@@ -24,6 +27,7 @@ html, body, #root {
   width: 100%;
   height: 100%;
   overflow: hidden;
+  overscroll-behavior: none;
   font-family: var(--font-display);
   background: linear-gradient(180deg, #5cc0f8 0%, #8ad970 55%, #4a8c28 100%);
   color: #36200f;
@@ -38,9 +42,11 @@ button {
   transition: transform 0.1s ease, filter 0.12s ease, box-shadow 0.12s ease;
 }
 
-button:hover:not(:disabled) {
-  filter: brightness(1.06);
-  transform: translateY(-1px);
+@media (hover: hover) {
+  button:hover:not(:disabled) {
+    filter: brightness(1.06);
+    transform: translateY(-1px);
+  }
 }
 
 button:active:not(:disabled) {
@@ -91,45 +97,46 @@ button:disabled {
 }
 
 .btn-green {
-  background: linear-gradient(180deg, #83e146 0%, #44a422 100%);
-  border: 2.5px solid #225411;
+  background: linear-gradient(180deg, #3f9a22 0%, #2b7316 100%);
+  border: 2.5px solid #1a480d;
   color: #ffffff;
   font-weight: 800;
   text-shadow: 0 1px 2px rgba(0,0,0,0.35);
   border-radius: 11px;
-  box-shadow: 0 3px 0 #225411, inset 0 2px 0 rgba(255,255,255,0.45);
+  box-shadow: 0 3px 0 #1a480d, inset 0 2px 0 rgba(255,255,255,0.38);
 }
 
 .btn-blue {
-  background: linear-gradient(180deg, #63c5ff 0%, #2484d8 100%);
-  border: 2.5px solid #14487a;
+  background: linear-gradient(180deg, #2b82d9 0%, #175da8 100%);
+  border: 2.5px solid #0e3d70;
   color: #ffffff;
   font-weight: 800;
   text-shadow: 0 1px 2px rgba(0,0,0,0.35);
   border-radius: 11px;
-  box-shadow: 0 3px 0 #14487a, inset 0 2px 0 rgba(255,255,255,0.45);
+  box-shadow: 0 3px 0 #0e3d70, inset 0 2px 0 rgba(255,255,255,0.38);
 }
 
 .btn-red {
-  background: linear-gradient(180deg, #ff7b6b 0%, #d83728 100%);
-  border: 2.5px solid #701710;
+  background: linear-gradient(180deg, #d13426 0%, #a82318 100%);
+  border: 2.5px solid #5e110a;
   color: #ffffff;
   font-weight: 800;
   border-radius: 11px;
-  box-shadow: 0 3px 0 #701710, inset 0 2px 0 rgba(255,255,255,0.35);
+  box-shadow: 0 3px 0 #5e110a, inset 0 2px 0 rgba(255,255,255,0.32);
 }
 
 /* Title Screen */
 .title-screen {
   width: 100%;
-  height: 100%;
+  height: 100dvh;
   background:
     radial-gradient(circle at 82% 14%, rgba(255, 244, 168, 0.95) 0%, rgba(255, 224, 102, 0.5) 14%, transparent 32%),
     linear-gradient(180deg, #56b9f5 0%, #8ed5ff 35%, #84d652 36%, #59ac2e 70%, #3d7d1f 100%);
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 18px 22px 14px;
+  padding: max(18px, env(safe-area-inset-top)) max(22px, env(safe-area-inset-right))
+    max(14px, env(safe-area-inset-bottom)) max(22px, env(safe-area-inset-left));
   overflow-y: auto;
   position: relative;
 }
@@ -310,6 +317,526 @@ button:disabled {
   flex-wrap: wrap;
 }
 
+/* --- Village road map (90-level campaign screen) ---
+   Neighbouring nodes sit 4.33% of the canvas width apart (5.77% of its height), so node and
+   hit sizes are tied to the canvas width: widening (or scaling) the canvas enlarges both.
+   Containers, not dvh/vw, size everything: this screen also runs inside the rotated .auto-landscape. */
+.village-map-screen {
+  position: relative;
+  flex-shrink: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  /* .app-shell centres a 100vh box: pin to its top so the bottom corners clear the browser toolbar */
+  margin-bottom: auto;
+  overflow: hidden;
+  background: #2e5c1a;
+  --map-safe-top: max(10px, env(safe-area-inset-top));
+  --map-safe-right: max(12px, env(safe-area-inset-right));
+  --map-safe-bottom: max(12px, env(safe-area-inset-bottom));
+  --map-safe-left: max(12px, env(safe-area-inset-left));
+}
+
+.map-hud-top {
+  position: absolute;
+  top: var(--map-safe-top);
+  left: var(--map-safe-left);
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.map-hud-top > * {
+  pointer-events: auto;
+}
+
+.map-brand-pill,
+.map-star-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 4px 14px;
+  border-radius: 99px;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.map-brand-pill {
+  background: linear-gradient(180deg, #8e572a 0%, #633818 100%);
+  border: 2.5px solid #3f210d;
+  box-shadow: 0 3px 0 #3f210d, inset 0 2px 0 rgba(255, 224, 178, 0.28);
+  color: #fff6dc;
+}
+
+.map-star-pill {
+  background: linear-gradient(180deg, #ffe97d 0%, #f5b324 100%);
+  border: 2.5px solid #7d4a07;
+  box-shadow: 0 3px 0 #7d4a07, inset 0 2px 0 rgba(255, 255, 255, 0.6);
+  color: #462304;
+}
+
+.village-map-viewport {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+}
+
+.village-map-viewport:active,
+.village-map-viewport.is-dragging {
+  cursor: grabbing;
+}
+
+.village-map-canvas {
+  position: relative;
+  flex-shrink: 0;
+  container-type: inline-size;
+  width: min(100%, 133.33dvh);
+  width: min(100cqw, 133.333cqh);
+  aspect-ratio: 4 / 3;
+  transform-origin: center center;
+  transition: transform 0.24s ease-out;
+}
+
+.village-map-viewport:active .village-map-canvas,
+.village-map-viewport.is-dragging .village-map-canvas,
+.village-map-canvas.is-dragging {
+  transition: none;
+}
+
+.village-map-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.village-map-roads {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.map-node {
+  --node-scale: 1;
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: min(4.1%, max(30px, 2.2%));
+  aspect-ratio: 1;
+  padding: 0;
+  border: 2px solid #5e3303;
+  border-radius: 50%;
+  background: #f5b318;
+  box-shadow: 0 2px 3px rgba(30, 18, 6, 0.45), inset 0 1px 1px rgba(255, 255, 255, 0.6);
+  color: #3b1d06;
+  transform: translate(-50%, -50%) scale(var(--node-scale));
+  touch-action: none;
+}
+
+/* Out-rank the global button hover/press transforms, which would drop the translate */
+button.map-node:hover:not(:disabled),
+button.map-node:active:not(:disabled) {
+  filter: none;
+  transform: translate(-50%, -50%) scale(var(--node-scale));
+}
+
+.map-node:focus-visible {
+  outline: 3px solid #ffffff;
+  outline-offset: 1px;
+}
+
+/* Invisible round hit area: fills the gap to the nearest neighbour without overlapping it */
+.map-node::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(4.3cqw / var(--node-scale));
+  aspect-ratio: 1;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.map-node-num {
+  position: relative;
+  font-size: 11px;
+  font-size: min(2.05cqw, max(14px, 1.03cqw));
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.map-node-medal {
+  position: absolute;
+  top: -12%;
+  right: -12%;
+  width: 36%;
+  aspect-ratio: 1;
+  border: 1px solid #ffffff;
+  border-radius: 50%;
+  background: #e53935;
+  pointer-events: none;
+}
+
+.map-node.is-gold {
+  background: radial-gradient(circle at 36% 28%, #fff29a 0%, #f5b318 62%, #c47a00 100%);
+  border-color: #5e3303;
+  color: #3b1d06;
+}
+
+.map-node.is-silver {
+  background: radial-gradient(circle at 36% 28%, #f8fafc 0%, #cbd5e1 62%, #64748b 100%);
+  border-color: #334155;
+  color: #1e293b;
+}
+
+.map-node.is-bronze {
+  background: radial-gradient(circle at 36% 28%, #fcd5a5 0%, #cd7f32 68%, #7c3f10 100%);
+  border-color: #4a2508;
+  color: #2a1203;
+}
+
+.map-node.is-available {
+  background: radial-gradient(circle at 36% 28%, #f0faff 0%, #7cc8f8 62%, #2b82d9 100%);
+  border-color: #0e3d70;
+  box-shadow: 0 0 0 2px #ffd54f, 0 2px 4px rgba(30, 18, 6, 0.5);
+  color: #0a2747;
+}
+
+.map-node.is-locked {
+  background: #cfc6b2;
+  border-color: #8f8672;
+  box-shadow: 0 1px 2px rgba(30, 18, 6, 0.3);
+  color: #857b66;
+}
+
+.map-node.is-locked:disabled {
+  opacity: 1;
+}
+
+.map-node.is-current {
+  z-index: 3;
+  border-color: #5e3303;
+  background: radial-gradient(circle at 36% 28%, #fffde0 0%, #ffd83d 62%, #f0a214 100%);
+  box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #e65100, 0 2px 5px rgba(30, 18, 6, 0.55);
+  color: #3b1d06;
+}
+
+@keyframes mapNodeHalo {
+  0%   { transform: scale(0.75); opacity: 1; }
+  80%, 100% { transform: scale(1.5); opacity: 0; }
+}
+
+.map-node.is-current::after {
+  content: '';
+  position: absolute;
+  inset: -55%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 213, 79, 0) 42%, #ffd21f 50%, #fff3a8 62%, rgba(255, 193, 7, 0) 71%);
+  pointer-events: none;
+  animation: mapNodeHalo 1.5s ease-out infinite;
+}
+
+.map-node.is-selected {
+  --node-scale: 1.14;
+  z-index: 4;
+  box-shadow: 0 0 0 3px #ffffff, 0 4px 7px rgba(30, 18, 6, 0.6);
+}
+
+.map-corner-left,
+.map-corner-right {
+  position: absolute;
+  bottom: var(--map-safe-bottom);
+  z-index: 35;
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.map-corner-left {
+  left: var(--map-safe-left);
+}
+
+.map-corner-right {
+  right: var(--map-safe-right);
+}
+
+.map-corner-btn {
+  min-width: 92px;
+  min-height: 44px;
+  padding: 8px 20px;
+  border: 2.5px solid #e3f5ff;
+  border-radius: 99px;
+  background: linear-gradient(180deg, #2474c6 0%, #174f90 100%);
+  box-shadow: 0 3px 0 #0e3d70, 0 5px 10px rgba(0, 0, 0, 0.3), inset 0 2px 1px rgba(255, 255, 255, 0.4);
+  color: #ffffff;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.1;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.map-zoom-controls {
+  display: none;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px;
+  border: 2.5px solid #3f210d;
+  border-radius: 24px;
+  background: linear-gradient(180deg, #8e572a 0%, #633818 100%);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.3);
+}
+
+@media (pointer: coarse) {
+  .map-zoom-controls {
+    display: flex;
+  }
+}
+
+.map-zoom-controls button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 2px solid #7d4a07;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #ffe97d 0%, #f5b324 100%);
+  color: #462304;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.map-popover-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  background: rgba(24, 15, 6, 0.55);
+}
+
+.map-level-popover {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 61;
+  width: min(360px, 92%);
+  max-height: calc(100% - 20px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px 18px;
+  border: 3px solid #6b411c;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #fffaf0 0%, #f5e5c1 100%);
+  box-shadow: 0 10px 28px rgba(24, 14, 4, 0.5);
+  color: #3b220e;
+  transform: translate(-50%, -50%);
+}
+
+.map-popover-title {
+  font-size: 21px;
+  font-weight: 800;
+  line-height: 1.15;
+  color: #46250b;
+}
+
+.map-popover-sub {
+  margin-top: 2px;
+  font-size: 13.5px;
+  line-height: 1.25;
+  color: #6b4c2e;
+}
+
+.map-goal {
+  padding: 3px 10px 3px 6px;
+  border: 2px solid #c9a366;
+  border-radius: 99px;
+  background: #fffdf7;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.map-popover-stats,
+.map-popover-best {
+  font-size: 14px;
+}
+
+.map-play-btn {
+  font-size: 22px;
+  letter-spacing: 0.5px;
+}
+
+/* PLAY! stays in view even when a long goal list makes the card scroll */
+.map-level-popover > .btn-green {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  min-height: 48px;
+}
+
+/* Hides the text scrolling past in the padding strip below the sticky button */
+.map-level-popover > .btn-green::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 6px);
+  height: 6px;
+  background: #f5e5c1;
+  pointer-events: none;
+}
+
+.map-menu-popover {
+  position: absolute;
+  right: var(--map-safe-right);
+  bottom: calc(var(--map-safe-bottom) + 54px);
+  z-index: 62;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 210px;
+  padding: 8px;
+  border: 3px solid #6b411c;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #fffaf0 0%, #f5e5c1 100%);
+  box-shadow: 0 8px 22px rgba(24, 14, 4, 0.45);
+  color: #3b220e;
+}
+
+/* When the menu is nested in the corner group, that group is its anchor */
+.map-corner-right .map-menu-popover {
+  right: 0;
+  bottom: 54px;
+}
+
+.map-menu-popover button {
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 12px;
+  font-size: 15px;
+  text-align: left;
+}
+
+/* Plain menu buttons get a wooden-parchment look; .btn-* classes still win */
+:where(.map-menu-popover) button {
+  border: 2px solid #c9a366;
+  border-radius: 11px;
+  background: #fffdf7;
+  color: #46250b;
+  font-weight: 800;
+}
+
+/* Rotated portrait: the stage's height is the phone's width, and its edges map to other insets */
+.auto-landscape .village-map-screen {
+  height: 100%;
+  --map-safe-top: max(6px, env(safe-area-inset-right));
+  --map-safe-right: max(8px, env(safe-area-inset-bottom));
+  --map-safe-bottom: max(8px, env(safe-area-inset-left));
+  --map-safe-left: max(8px, env(safe-area-inset-top));
+}
+
+@supports not (width: 1cqw) {
+  .auto-landscape .village-map-canvas {
+    width: min(100%, 133.33dvw);
+  }
+}
+
+/* Compact sizes: keep this block and the media query below in step */
+.auto-landscape .map-brand-pill,
+.auto-landscape .map-star-pill {
+  min-height: 32px;
+  padding: 2px 10px;
+  border-width: 2px;
+  font-size: 13px;
+}
+.auto-landscape .map-node {
+  border-width: 1.5px;
+}
+.auto-landscape .map-corner-right {
+  flex-direction: column;
+}
+.auto-landscape .map-corner-btn {
+  padding: 6px 14px;
+  font-size: 16px;
+}
+.auto-landscape .map-zoom-controls {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+}
+.auto-landscape .map-zoom-controls button {
+  width: 38px;
+  height: 38px;
+}
+.auto-landscape .map-level-popover {
+  padding: 10px 14px;
+}
+
+@media (orientation: landscape) and (max-height: 540px) {
+  .village-map-screen {
+    --map-safe-top: max(6px, env(safe-area-inset-top));
+    --map-safe-right: max(8px, env(safe-area-inset-right));
+    --map-safe-bottom: max(8px, env(safe-area-inset-bottom));
+    --map-safe-left: max(8px, env(safe-area-inset-left));
+  }
+  .map-brand-pill,
+  .map-star-pill {
+    min-height: 32px;
+    padding: 2px 10px;
+    border-width: 2px;
+    font-size: 13px;
+  }
+  .map-node {
+    border-width: 1.5px;
+  }
+  .map-corner-right {
+    flex-direction: column;
+  }
+  .map-corner-btn {
+    padding: 6px 14px;
+    font-size: 16px;
+  }
+  .map-zoom-controls {
+    display: flex;
+    gap: 3px;
+    padding: 3px;
+  }
+  .map-zoom-controls button {
+    width: 38px;
+    height: 38px;
+  }
+  .map-level-popover {
+    padding: 10px 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .map-node.is-current::after {
+    animation: none;
+  }
+  .village-map-canvas {
+    transition: none;
+  }
+}
+
 /* Gameplay Layout */
 .game-layout {
   width: 100%;
@@ -393,13 +920,13 @@ button:disabled {
 }
 
 .money-box {
-  background: linear-gradient(180deg, #53c3ff 0%, #1c85d8 55%, #1262ad 100%);
+  background: linear-gradient(180deg, #166ec2 0%, #10559c 60%, #0b3f78 100%);
   border: 2.5px solid #e3f5ff;
   border-radius: 14px;
   padding: 3px 14px;
   min-width: 118px;
   text-align: center;
-  box-shadow: 0 3px 0 #0e4074, inset 0 2px 3px rgba(255,255,255,0.55);
+  box-shadow: 0 3px 0 #092d57, inset 0 2px 3px rgba(255,255,255,0.42);
 }
 
 .money-label {
@@ -462,7 +989,7 @@ button:disabled {
   overflow: hidden;
   box-shadow: 0 12px 32px rgba(24, 18, 8, 0.42);
   background: #6cc23a;
-  touch-action: manipulation;
+  touch-action: none;
 }
 
 .stage-inner {
@@ -777,7 +1304,7 @@ button:disabled {
 }
 .ostrich-tail-idle {
   animation: ostrichTailIdle 1.9s ease-in-out infinite;
-  transform-origin: 27px 41px;
+  transform-origin: 13px 61px;
 }
 
 @keyframes ostrichNeckPeck {
@@ -786,7 +1313,7 @@ button:disabled {
 }
 .ostrich-neck-peck {
   animation: ostrichNeckPeck 0.56s ease-in-out infinite;
-  transform-origin: 93px 30px;
+  transform-origin: 62px 24px;
 }
 
 @keyframes animalIdleBreathe {
@@ -937,6 +1464,23 @@ button.mill-static-btn:active:not(:disabled) {
   width: min(820px, 96vw);
 }
 
+/* Rotated portrait phones use container width as available height */
+.auto-landscape .modal-card {
+  max-height: calc(100% - 12px);
+  width: min(560px, 95%);
+}
+.auto-landscape .modal-card.wide {
+  width: min(820px, 96%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 .modal-header {
   display: flex;
   align-items: center;
@@ -944,6 +1488,10 @@ button.mill-static-btn:active:not(:disabled) {
   border-bottom: 2px solid rgba(107, 65, 28, 0.22);
   padding-bottom: 10px;
   margin-bottom: 14px;
+  position: sticky;
+  top: -18px;
+  z-index: 5;
+  background: inherit;
 }
 
 .modal-title {
@@ -957,14 +1505,15 @@ button.mill-static-btn:active:not(:disabled) {
 }
 
 .icon-close {
-  width: 34px;
-  height: 34px;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
   border-radius: 99px;
   background: #d83728;
   border: 2.5px solid #6e160f;
   color: #fff;
   font-weight: 900;
-  font-size: 16px;
+  font-size: 20px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1358,6 +1907,10 @@ button.mill-static-btn:active:not(:disabled) {
   overflow: hidden;
 }
 
+.auto-landscape .level-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 /* Also apply compact vertical left bar & ⋮ drawer inside CSS auto-landscape */
 .game-layout.auto-landscape {
   flex-direction: row;
@@ -1483,7 +2036,7 @@ button.mill-static-btn:active:not(:disabled) {
 .game-layout.auto-landscape .mobile-goals-hud {
   position: absolute;
   top: 6px;
-  right: 8px;
+  right: 118px;
   z-index: 40;
   display: flex;
   align-items: center;
@@ -1551,7 +2104,14 @@ button.mill-static-btn:active:not(:disabled) {
 .game-layout.auto-landscape .mobile-drawer-actions button { flex: 1; padding: 7px 6px; font-size: 12px; }
 .game-layout.auto-landscape .modal-backdrop {
   position: absolute;
+  backdrop-filter: none;
 }
+.game-layout.auto-landscape .chain-header { margin-bottom: 6px; }
+.game-layout.auto-landscape .chain-list { gap: 5px; }
+.game-layout.auto-landscape .chain-row { padding: 5px 8px; gap: 5px; flex-wrap: nowrap; overflow-x: auto; }
+.game-layout.auto-landscape .chain-tile { min-width: 44px; height: 44px; padding: 2px 4px; }
+.game-layout.auto-landscape .chain-bears { margin-top: 6px; gap: 6px; }
+.game-layout.auto-landscape .chain-bear-chip { padding: 3px 8px; }
 .game-layout.auto-landscape .ship-scroll {
   width: min(860px, 98%);
   max-height: calc(100% - 10px);
@@ -1564,7 +2124,7 @@ button.mill-static-btn:active:not(:disabled) {
 }
 .game-layout.auto-landscape .ship-title { margin: 0 0 3px; font-size: 16px; line-height: 1.1; }
 .game-layout.auto-landscape .ship-busy-banner { padding: 2px 6px; margin-bottom: 3px; font-size: 10px; }
-.game-layout.auto-landscape .ship-grid { grid-template-columns: 1fr 1fr 0.95fr; gap: 5px; min-height: 0; }
+.game-layout.auto-landscape .ship-grid { grid-template-columns: 1fr 1fr 0.95fr; gap: 5px; min-height: 0; overflow-y: auto; flex: 1; }
 .game-layout.auto-landscape .ship-table { border-width: 2px; }
 .game-layout.auto-landscape .ship-table-head { padding: 2px 5px; font-size: 10px; }
 .game-layout.auto-landscape .ship-row { height: 20px; padding: 0 4px; gap: 3px; }
@@ -1575,7 +2135,7 @@ button.mill-static-btn:active:not(:disabled) {
 .game-layout.auto-landscape .ship-mini-btn { min-width: 22px; height: 15px; padding: 0 4px; font-size: 9px; }
 .game-layout.auto-landscape .ship-right-col { gap: 3px; }
 .game-layout.auto-landscape .ship-truck-bay { padding: 0 2px; gap: 2px; }
-.game-layout.auto-landscape .ship-truck-bay > div:has(img) { transform: scale(0.58); margin: -18px 0; }
+.game-layout.auto-landscape .ship-truck-bay > div:has(img):not(.ship-crate-tray) { transform: scale(0.58); margin: -18px 0; }
 .game-layout.auto-landscape .ship-crate-tray { min-height: 24px; max-height: 36px; padding: 2px 4px; gap: 3px; }
 .game-layout.auto-landscape .ship-crate-chip { width: 20px; height: 20px; }
 .game-layout.auto-landscape .ship-tray-hint,
@@ -1592,6 +2152,116 @@ button.mill-static-btn:active:not(:disabled) {
 .mobile-goals-hud {
   display: none;
 }
+
+/* --- Visual Icon-Only Production Chains --- */
+.chain-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.chain-row {
+  background: #fffdf7;
+  border: 2.5px solid #d9b87a;
+  border-radius: 14px;
+  padding: 8px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.chain-tile {
+  position: relative;
+  min-width: 52px;
+  height: 52px;
+  padding: 4px 6px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #fffdf4 0%, #f5e2b8 100%);
+  border: 2px solid #c99d56;
+  box-shadow: 0 2px 0 rgba(90, 52, 16, 0.25);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.chain-tile * {
+  animation: none !important;
+}
+
+.chain-tile.is-import {
+  background: linear-gradient(180deg, #eef9ff 0%, #cdeeff 100%);
+  border-color: #29a3e0;
+}
+
+.chain-price {
+  position: absolute;
+  bottom: -6px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 9.5px;
+  font-weight: 900;
+  color: #4a2604;
+  background: linear-gradient(180deg, #ffe97d 0%, #f5b324 100%);
+  border: 1.5px solid #7d4a07;
+  border-radius: 99px;
+  padding: 0 5px;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.chain-op {
+  font-weight: 900;
+  line-height: 1;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.chain-arrow {
+  font-size: 20px;
+  color: #8c5218;
+}
+
+.chain-plus {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #2491db;
+  color: #fff;
+  font-size: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 1.5px 0 #104e7a;
+}
+
+.chain-bears {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.chain-bear-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 99px;
+  background: #fffdf7;
+  border: 2px solid #d9b87a;
+}
+
+.chain-bear-meta {
+  font-size: 11px;
+  font-weight: 900;
+  color: #6b3b0e;
+}
+
 
 /* Compact full-height LEFT vertical bar + ⋮ drawer when playing on mobile in landscape */
 @media (orientation: landscape) and (max-height: 540px) {
@@ -1697,6 +2367,7 @@ button.mill-static-btn:active:not(:disabled) {
   .animal-buy-btn > div,
   .animal-buy-btn > svg {
     transform: scale(0.84);
+    transform-origin: center center !important;
   }
 
   .animal-buy-btn .price-tag {
@@ -1833,7 +2504,7 @@ button.mill-static-btn:active:not(:disabled) {
   .mobile-goals-hud {
     position: fixed;
     top: max(6px, env(safe-area-inset-top));
-    right: max(8px, env(safe-area-inset-right));
+    right: max(118px, env(safe-area-inset-right));
     z-index: 40;
     display: flex;
     align-items: center;
@@ -1849,7 +2520,9 @@ button.mill-static-btn:active:not(:disabled) {
   }
 
   /* Fit entire Ship products modal inside mobile landscape with ZERO scrolling! */
+  /* Disable heavy live blur over moving farm on phones */
   .modal-backdrop {
+    backdrop-filter: none;
     padding: max(4px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
       max(4px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
   }
@@ -1861,6 +2534,8 @@ button.mill-static-btn:active:not(:disabled) {
     border-width: 3px;
     border-radius: 14px;
     overflow: hidden;
+    display: flex;
+    flex-direction: column;
   }
 
   .ship-title {
@@ -1877,6 +2552,9 @@ button.mill-static-btn:active:not(:disabled) {
   .ship-grid {
     grid-template-columns: 1fr 1fr 0.95fr;
     gap: 6px;
+    min-height: 0;
+    overflow-y: auto;
+    flex: 1;
   }
 
   .ship-table {
@@ -1921,7 +2599,7 @@ button.mill-static-btn:active:not(:disabled) {
     gap: 3px;
   }
 
-  .ship-truck-bay > div:has(img) {
+  .ship-truck-bay > div:has(img):not(.ship-crate-tray) {
     transform: scale(0.68);
     margin: -12px 0;
   }
@@ -1956,6 +2634,7 @@ button.mill-static-btn:active:not(:disabled) {
   .ship-footer {
     margin-top: 5px;
     gap: 10px;
+    flex-shrink: 0;
   }
 
   .ship-pill-blue,
@@ -1996,115 +2675,6 @@ button.mill-static-btn:active:not(:disabled) {
   .chain-bear-chip {
     padding: 3px 8px;
   }
-}
-
-/* --- Visual Icon-Only Production Chains --- */
-.chain-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.chain-row {
-  background: #fffdf7;
-  border: 2.5px solid #d9b87a;
-  border-radius: 14px;
-  padding: 8px 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.chain-tile {
-  position: relative;
-  min-width: 52px;
-  height: 52px;
-  padding: 4px 6px;
-  border-radius: 12px;
-  background: linear-gradient(180deg, #fffdf4 0%, #f5e2b8 100%);
-  border: 2px solid #c99d56;
-  box-shadow: 0 2px 0 rgba(90, 52, 16, 0.25);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.chain-tile * {
-  animation: none !important;
-}
-
-.chain-tile.is-import {
-  background: linear-gradient(180deg, #eef9ff 0%, #cdeeff 100%);
-  border-color: #29a3e0;
-}
-
-.chain-price {
-  position: absolute;
-  bottom: -6px;
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: 9.5px;
-  font-weight: 900;
-  color: #4a2604;
-  background: linear-gradient(180deg, #ffe97d 0%, #f5b324 100%);
-  border: 1.5px solid #7d4a07;
-  border-radius: 99px;
-  padding: 0 5px;
-  line-height: 1.25;
-  white-space: nowrap;
-}
-
-.chain-op {
-  font-weight: 900;
-  line-height: 1;
-  user-select: none;
-  flex-shrink: 0;
-}
-
-.chain-arrow {
-  font-size: 20px;
-  color: #8c5218;
-}
-
-.chain-plus {
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: #2491db;
-  color: #fff;
-  font-size: 14px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 1.5px 0 #104e7a;
-}
-
-.chain-bears {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 12px;
-}
-
-.chain-bear-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 10px;
-  border-radius: 99px;
-  background: #fffdf7;
-  border: 2px solid #d9b87a;
-}
-
-.chain-bear-meta {
-  font-size: 11px;
-  font-weight: 900;
-  color: #6b3b0e;
 }
 
 /* Compact top-right mobile Goal pills (non-blocking over sky) */

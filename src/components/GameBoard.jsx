@@ -37,6 +37,7 @@ const MILL_CHIMNEY = {
 
 export default function GameBoard({
   state,
+  isPaused = false,
   isManuallyPaused,
   onResume,
   onWater,
@@ -51,6 +52,7 @@ export default function GameBoard({
 }) {
   const outerRef = useRef(null);
   const frameRef = useRef(null);
+  const lastCollectRef = useRef({ x: -999, y: -999, ts: 0 });
   const [fit, setFit] = useState({ scale: 1, width: 1000, height: 600 });
 
   // Measure un-rotated layout size so CSS auto-landscape 90deg rotation never breaks framing or taps!
@@ -107,7 +109,14 @@ export default function GameBoard({
       }
     }
     if (nearestItem) {
+      lastCollectRef.current = { x: nearestItem.x, y: nearestItem.y - (nearestItem.z || 0), ts: performance.now() };
       onCollectItem(nearestItem.uid);
+      return;
+    }
+
+    // Ignore accidental double-tap on the spot of a just-collected item (prevents wasting water!)
+    const lc = lastCollectRef.current;
+    if (performance.now() - lc.ts < 320 && Math.hypot(x - lc.x, y - lc.y) < 42) {
       return;
     }
 
@@ -177,7 +186,7 @@ export default function GameBoard({
         }}
       >
         <div
-          className={`stage-inner ${state.paused ? 'stage-paused' : ''}`}
+          className={`stage-inner ${isPaused || state.paused ? 'stage-paused' : ''}`}
           style={{
             transform: `scale(${scale})`,
           }}
@@ -199,7 +208,10 @@ export default function GameBoard({
 
           {/* Interactive Grass Grid (painted lush blade tufts + daisies matching 12-31-24 reference!) */}
           <div
-            onClick={handleMeadowClick}
+            onPointerDown={(e) => {
+              if (e.button && e.button !== 0) return;
+              handleMeadowClick(e);
+            }}
             style={{
               position: 'absolute',
               left: m.x,
@@ -476,7 +488,7 @@ export default function GameBoard({
                 style={{
                   position: 'absolute',
                   left: 500,
-                  top: 536,
+                  top: 522,
                   transform: 'translate(-50%, -50%)',
                   zIndex: 25,
                   cursor: 'pointer',
@@ -862,15 +874,42 @@ export default function GameBoard({
                           />
                         </div>
 
+                        {/* Output product emblem attached directly on the mill roof (high-contrast white backing) */}
+                        <div
+                          title={`${fDef.name}: ${fDef.inputs.map((i) => ITEMS[i]?.name || i).join(' + ')} → ${ITEMS[fDef.output]?.name || fDef.output}`}
+                          style={{
+                            position: 'absolute',
+                            top: 16,
+                            left: '42%',
+                            transform: 'translateX(-50%)',
+                            width: 32,
+                            height: 32,
+                            borderRadius: '50%',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            background: 'radial-gradient(circle at 35% 30%, #ffffff 0%, #fffaf0 78%, #f2e4c8 100%)',
+                            border: `2px solid ${canAddMore ? '#2e7d32' : '#5c3a1a'}`,
+                            boxShadow: canAddMore
+                              ? '0 0 8px rgba(118,255,3,0.82), 0 2px 3px rgba(0,0,0,0.38)'
+                              : '0 2px 3px rgba(0,0,0,0.38)',
+                            zIndex: 8,
+                            pointerEvents: 'none',
+                          }}
+                        >
+                          <ItemIcon id={fDef.output} size={23} />
+                        </div>
+
                         {/* Small queue slots dots (only when Lv > 1 or actively queued) */}
                         {(f.level > 1 || totalLoad > 0) && (
                           <div
                             style={{
                               position: 'absolute',
-                              top: -12,
-                              left: 8,
+                              top: 4,
+                              right: -4,
                               display: 'flex',
-                              gap: 3,
+                              flexDirection: 'column',
+                              gap: 2.5,
                               zIndex: 6,
                               pointerEvents: 'none',
                             }}
@@ -879,11 +918,11 @@ export default function GameBoard({
                               <span
                                 key={qi}
                                 style={{
-                                  width: 8,
-                                  height: 8,
+                                  width: 7,
+                                  height: 7,
                                   borderRadius: 99,
                                   border: '1.5px solid #3f2814',
-                                  background: qi < totalLoad ? '#8bc34a' : 'rgba(255,255,255,0.75)',
+                                  background: qi < totalLoad ? '#8bc34a' : 'rgba(255,255,255,0.82)',
                                   boxShadow: '0 1px 2px rgba(0,0,0,0.3)',
                                 }}
                               />
@@ -891,7 +930,7 @@ export default function GameBoard({
                           </div>
                         )}
 
-                        {/* Classic rounded hammer upgrade pill at bottom-left (gray when locked, blue when affordable!) */}
+                        {/* Classic rounded hammer upgrade pill centered under the stall (gray when locked, blue when affordable!) */}
                         {upgCost !== null && (
                           <button
                             onClick={(e) => {
@@ -901,8 +940,9 @@ export default function GameBoard({
                             title={`Upgrade ${fDef.name} to Lv ${f.level + 1} (${nextMult})`}
                             style={{
                               position: 'absolute',
-                              bottom: -2,
-                              left: -12,
+                              bottom: -4,
+                              left: '50%',
+                              transform: 'translateX(-50%)',
                               background: state.money >= upgCost
                                 ? 'linear-gradient(180deg, #5ec4ff 0%, #1976d2 100%)'
                                 : 'linear-gradient(180deg, #b5b0a6 0%, #868077 100%)',
@@ -916,7 +956,7 @@ export default function GameBoard({
                               display: 'inline-flex',
                               alignItems: 'center',
                               gap: 3,
-                              zIndex: 7,
+                              zIndex: 9,
                               whiteSpace: 'nowrap',
                             }}
                           >
@@ -1190,9 +1230,18 @@ export default function GameBoard({
                   />
                 )}
                 <button
-                  onClick={(e) => {
+                  onPointerDown={(e) => {
                     e.stopPropagation();
+                    e.preventDefault();
+                    lastCollectRef.current = { x: it.x, y: it.y - (it.z || 0), ts: performance.now() };
                     onCollectItem(it.uid);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      onCollectItem(it.uid);
+                    }
                   }}
                   title={`${def.name} ($${def.sell}) — Click to collect`}
                   style={{
@@ -1284,15 +1333,21 @@ export default function GameBoard({
                 {hungry && (
                   <div
                     style={{
-                      fontSize: 10,
+                      position: 'absolute',
+                      top: -12,
+                      left: '50%',
+                      transform: 'translateX(-50%)',
+                      fontSize: 12,
                       fontWeight: 900,
                       color: '#fff',
                       background: '#d32f2f',
                       borderRadius: 99,
-                      padding: '0 5px',
-                      marginBottom: -4,
-                      border: '1px solid #fff',
-                      zIndex: 3,
+                      padding: '0 6px',
+                      border: '1.5px solid #fff',
+                      boxShadow: '0 1px 3px rgba(0,0,0,0.35)',
+                      zIndex: 4,
+                      lineHeight: 1.25,
+                      pointerEvents: 'none',
                     }}
                   >
                     !
@@ -1314,12 +1369,13 @@ export default function GameBoard({
                       pointerEvents: 'none',
                     }}
                   />
-                  {/* Outer div flips facing (except vertical front/back views) + smooth squash pulse on turn */}
+                  {/* Outer div flips facing (except vertical front/back views) + smooth squash pulse on turn + unified hungry glow */}
                   <div
                     style={{
                       transform: `scaleX(${flipX}) scale(${turnScaleX.toFixed(3)}, ${turnScaleY.toFixed(3)})`,
                       transformOrigin: 'center bottom',
                       opacity: a.stunTimer > 0 ? 0.65 : 1,
+                      filter: hungry ? 'drop-shadow(0 0 5px rgba(211, 47, 47, 0.92))' : undefined,
                     }}
                   >
                     {ANIMAL_RIGS[a.type] ? (
@@ -1374,10 +1430,18 @@ export default function GameBoard({
               : b.cageProgress.toFixed(1);
             return (
               <button
-                key={`${b.uid}_${b.shakeCount || 0}`}
-                onClick={(e) => {
+                key={b.uid}
+                onPointerDown={(e) => {
                   e.stopPropagation();
+                  e.preventDefault();
                   onClickBear(b.uid);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    onClickBear(b.uid);
+                  }
                 }}
                 title={b.state === 'falling' ? `${bDef.name} incoming!` : `Tap rapidly to cage ${bDef.name}!`}
                 style={{

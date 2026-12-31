@@ -369,6 +369,7 @@ function kickItemToStore(state, item, kicker) {
   item.kickSpinDir = dx >= 0 ? 1 : -1;
   item.kickAngle = 0;
   kicker.facing = dx >= 0 ? 1 : -1;
+  kicker.dir = kicker.facing > 0 ? 'right' : 'left';
   kicker.kickTimer = 0.36;
   kicker.kickCooldown = 0.44;
   kicker.animState = 'kick';
@@ -814,7 +815,7 @@ export function stepGame(state, rawDt) {
     if (dist > 10) {
       bear.x += (dx / dist) * bDef.speed * dt;
       bear.y += (dy / dist) * bDef.speed * dt;
-      bear.facing = dx >= 0 ? 1 : -1;
+      if (Math.abs(dx) > 8) bear.facing = dx >= 0 ? 1 : -1;
     } else {
       bear.tx = m.x + 50 + Math.random() * (m.w - 100);
       bear.ty = m.y + 50 + Math.random() * (m.h - 100);
@@ -930,6 +931,7 @@ export function stepGame(state, rawDt) {
           a.barkCooldown = 1.15;
           a.barkAnimTimer = 0.36;
           a.facing = target.x >= a.x ? 1 : -1;
+          a.dir = a.facing > 0 ? 'right' : 'left';
           a.animState = 'bark';
           clickBear(state, target.uid, 1.1);
           addFloat(state, a.x, a.y - 26, 'Woof!', '#ffe082');

@@ -298,7 +298,7 @@ export function CowFrontView({ size, filter, animState, walkPhase, producePop })
           : isIdle
           ? 'animalIdleBreathe 2.6s ease-in-out infinite'
           : 'none',
-        transformOrigin: '25px 100px',
+        transformOrigin: 'center bottom',
       }}
     >
       {/* Left front leg */}
@@ -367,7 +367,7 @@ export function CowBackView({ size, filter, animState, walkPhase, producePop }) 
           : isIdle
           ? 'animalIdleBreathe 2.6s ease-in-out infinite'
           : 'none',
-        transformOrigin: '24px 100px',
+        transformOrigin: 'center bottom',
       }}
     >
       {/* Left hind leg */}
