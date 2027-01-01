@@ -65,9 +65,206 @@ const Z = {
 
 const WELL = { x: 500, y: 146 };
 const STORE = { x: 500, y: 530 };
-const TRUCK_PARK = { x: 88, y: 547 };
-const TRUCK_OFFSTAGE_X = -76;
+const TRUCK_PARK = { x: 376, y: 538 };
 const PLANE_PARK = { x: 922, y: 126 };
+
+// Top-right Farm Frenzy 2-style City Journey widget:
+// left glossy blue coin/cash box + shining black asphalt road with white center lines leading to city skyscrapers.
+const CityRoadWidget = memo(function CityRoadWidget({ status, progress, duration = 20, pendingCash, totalLeft, money, act }) {
+  const idle = status === 'idle';
+  const going = status === 'going';
+  const facing = idle || going ? 1 : -1;
+  // Road strip is 232px wide; 46px truck starts right beside the cash box (x=26px) -> city towers (x=174px)
+  const travelDist = 148;
+  const truckX = idle ? 26 : 26 + progress * travelDist;
+  // Exact no-slip rolling wheel period: outer tyre circumference (pi * 0.186 * 46px) / speed (148px / legTime)
+  const legTime = Math.max(0.5, (duration || 20) * 0.5);
+  const wheelDuration = Math.round(((Math.PI * 0.186 * 46) / (travelDist / legTime)) * 100) / 100;
+
+  return (
+    <button
+      type="button"
+      onClick={act.openTruck}
+      title={idle ? 'Market Truck — Click to load & sell in the city' : 'Truck on the road — Click to check cargo'}
+      style={{
+        position: 'absolute',
+        right: 12,
+        top: 8,
+        width: 318,
+        height: 68,
+        padding: 0,
+        borderRadius: 14,
+        overflow: 'hidden',
+        border: '2.5px solid rgba(255, 255, 255, 0.92)',
+        boxShadow: '0 4px 14px rgba(18, 42, 74, 0.44), inset 0 2px 0 rgba(255, 255, 255, 0.55)',
+        background: '#46a8f2',
+        display: 'flex',
+        alignItems: 'stretch',
+        zIndex: Z.foreground + 2,
+        cursor: 'pointer',
+      }}
+    >
+      {/* Left glossy blue coin / cash box */}
+      <div
+        style={{
+          width: 82,
+          flexShrink: 0,
+          background: 'linear-gradient(180deg, #5cc6ff 0%, #1c85d8 52%, #0e5ea8 100%)',
+          borderRight: '2px solid rgba(255, 255, 255, 0.78)',
+          boxShadow: 'inset 0 2px 4px rgba(255,255,255,0.48), inset 0 -4px 8px rgba(0,0,0,0.22)',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '2px 4px',
+        }}
+      >
+        <svg width="28" height="28" viewBox="0 0 32 32" style={{ filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.35))' }}>
+          <defs>
+            <radialGradient id="ffCoinGrad" cx="35%" cy="30%" r="70%">
+              <stop offset="0%" stopColor="#fff4a3" />
+              <stop offset="48%" stopColor="#ffd026" />
+              <stop offset="100%" stopColor="#d98900" />
+            </radialGradient>
+          </defs>
+          <circle cx="16" cy="16" r="13" fill="url(#ffCoinGrad)" stroke="#8a5a00" strokeWidth="2" />
+          <circle cx="16" cy="16" r="9.2" fill="none" stroke="#fff2a6" strokeWidth="1.2" opacity="0.7" />
+          <text x="16" y="21.5" textAnchor="middle" fontSize="15" fontWeight="900" fill="#8f5400" fontFamily="sans-serif">
+            $
+          </text>
+        </svg>
+        <span
+          style={{
+            fontSize: 13.5,
+            fontWeight: 900,
+            color: '#c8ff5a',
+            textShadow: '0 1.5px 2px rgba(0,0,0,0.6)',
+            lineHeight: 1.08,
+            marginTop: 2,
+          }}
+        >
+          {Math.floor(money)}
+        </span>
+      </div>
+
+      {/* Right panoramic road strip: godown -> shining black road -> city skyscrapers */}
+      <div style={{ position: 'relative', flex: 1, overflow: 'hidden' }}>
+        <svg viewBox="0 0 200 50" preserveAspectRatio="none" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block' }}>
+          <defs>
+            <linearGradient id="miniSky" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#3fa7f5" />
+              <stop offset="68%" stopColor="#8ed4ff" />
+              <stop offset="100%" stopColor="#d2f0ff" />
+            </linearGradient>
+            <linearGradient id="miniAsphalt" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#14181f" />
+              <stop offset="45%" stopColor="#2b333e" />
+              <stop offset="100%" stopColor="#0f1217" />
+            </linearGradient>
+            <linearGradient id="miniRoadShine" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor="#ffffff" stopOpacity="0" />
+              <stop offset="50%" stopColor="#e8f5ff" stopOpacity="0.9" />
+              <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
+            </linearGradient>
+            <linearGradient id="towerFace" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor="#eef5fc" />
+              <stop offset="55%" stopColor="#c6d6e8" />
+              <stop offset="100%" stopColor="#8ba4be" />
+            </linearGradient>
+          </defs>
+
+          <rect x="0" y="0" width="200" height="50" fill="url(#miniSky)" />
+          <ellipse cx="48" cy="11" rx="14" ry="5" fill="#fff" opacity="0.55" />
+          <ellipse cx="58" cy="12" rx="9" ry="4" fill="#fff" opacity="0.45" />
+          <ellipse cx="122" cy="13" rx="12" ry="4" fill="#fff" opacity="0.5" />
+
+          <path d="M0 32 Q26 18 58 29 T124 27 T178 24 L200 24 L200 39 L0 39 Z" fill="#63b334" />
+          <path d="M0 34 Q36 23 78 32 T162 29 L200 29 L200 39 L0 39 Z" fill="#81cc44" />
+
+          {/* Right-side city skyscrapers */}
+          <rect x="163" y="17" width="12" height="23" fill="#a8bed6" stroke="#607891" strokeWidth="0.6" opacity="0.82" />
+          <rect x="172" y="10" width="13" height="30" fill="url(#towerFace)" stroke="#556d85" strokeWidth="0.7" />
+          <rect x="183" y="4" width="17" height="36" fill="url(#towerFace)" stroke="#4c647c" strokeWidth="0.8" />
+          {[9, 14, 19, 24, 29, 34].map((wy) => (
+            <React.Fragment key={wy}>
+              <line x1="186" y1={wy} x2="197" y2={wy} stroke="#6387ab" strokeWidth="1.2" opacity="0.7" />
+              {wy >= 14 && <line x1="175" y1={wy} x2="182" y2={wy} stroke="#6d8fb0" strokeWidth="1" opacity="0.65" />}
+            </React.Fragment>
+          ))}
+
+          {/* Shining black asphalt straight road */}
+          <rect x="0" y="38" width="200" height="12" fill="url(#miniAsphalt)" />
+          <line x1="0" y1="38.5" x2="200" y2="38.5" stroke="#a7bed6" strokeWidth="1" opacity="0.85" />
+          {/* Crisp white dashed center lines */}
+          <line x1="4" y1="44" x2="196" y2="44" stroke="#ffffff" strokeWidth="1.8" strokeDasharray="6 6" strokeLinecap="round" opacity="0.96" />
+          {/* Animated sunlight shimmer along the asphalt */}
+          <line
+            className="road-shine-overlay"
+            x1="0"
+            y1="42"
+            x2="200"
+            y2="42"
+            stroke="url(#miniRoadShine)"
+            strokeWidth="3.2"
+            strokeDasharray="60 140"
+          />
+        </svg>
+
+        {/* Smooth GPU-gliding red truck sitting squarely on the asphalt lane */}
+        <div
+          style={{
+            position: 'absolute',
+            left: 0,
+            bottom: 6,
+            transform: `translate3d(${truckX.toFixed(1)}px, 0, 0) translateX(-50%)`,
+            transition: idle ? 'none' : 'transform 0.06s linear',
+            willChange: 'transform',
+            pointerEvents: 'none',
+            filter: 'drop-shadow(0 2px 2px rgba(0,0,0,0.45))',
+          }}
+        >
+          <TruckSprite size={46} facing={facing} driving={!idle} level={1} wheelDuration={wheelDuration} />
+        </div>
+
+        {/* Crisp countdown pill during trip */}
+        {!idle && (
+          <div
+            style={{
+              position: 'absolute',
+              left: 8,
+              top: 4,
+              background: going ? 'rgba(196, 58, 13, 0.92)' : 'rgba(2, 119, 189, 0.92)',
+              color: '#fff',
+              fontSize: 10,
+              fontWeight: 900,
+              padding: '1px 7px',
+              borderRadius: 99,
+              border: '1px solid rgba(255,255,255,0.85)',
+              lineHeight: 1.25,
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {going ? `+$${pendingCash} → ${totalLeft}s` : `← ${totalLeft}s`}
+          </div>
+        )}
+
+        {/* Glossy reflection highlight */}
+        <div
+          aria-hidden="true"
+          style={{
+            position: 'absolute',
+            left: 0,
+            right: 0,
+            top: 0,
+            height: '38%',
+            background: 'linear-gradient(180deg, rgba(255,255,255,0.38) 0%, rgba(255,255,255,0) 100%)',
+            pointerEvents: 'none',
+          }}
+        />
+      </div>
+    </button>
+  );
+});
 
 const LOW_CONTRAST_ITEMS = new Set(['butter', 'cheese', 'eggPowder']);
 const SPRINTERS = new Set(['cat', 'dog', 'ostrich']);
@@ -113,11 +310,9 @@ const TERRAIN_SRC = svgImage(
     blob('sun', 120, 165, 190, 60), blob('sun', 420, 118, 190, 26), blob('sun', 720, 128, 120, 28),
     blob('deep', 960, 330, 110, 150), blob('deep', 930, 570, 170, 70), blob('deep', 10, 470, 90, 130), blob('deep', 90, 230, 90, 26), blob('deep', PLANE_PARK.x - 30, PLANE_PARK.y + 22, 110, 15),
     blob('earth', 380, 300, 150, 44), blob('earth', 640, 410, 170, 50), blob('earth', 330, 440, 120, 34), blob('earth', 560, 250, 120, 28),
-    // Worn earth under every building, truck and plane stand
+    // Worn earth under every building, store, well and plane stand
     ...FACTORY_ORDER.map((id) => pad(FACTORIES[id].x + 2, FACTORIES[id].y + millSize(FACTORIES[id].y) * 0.36, 74, 25)),
     pad(STORE.x, STORE.y + 44, 98, 22), pad(WELL.x - 6, WELL.y + 34, 66, 18),
-    pad(TRUCK_PARK.x - 34, TRUCK_PARK.y + 20, 118, 21),
-    `<path d="M0 ${TRUCK_PARK.y + 13}C40 ${TRUCK_PARK.y + 10} 90 ${TRUCK_PARK.y + 12} 128 ${TRUCK_PARK.y + 13}M0 ${TRUCK_PARK.y + 26}C40 ${TRUCK_PARK.y + 23} 90 ${TRUCK_PARK.y + 25} 128 ${TRUCK_PARK.y + 26}" fill="none" stroke="#7d5427" stroke-width="4" stroke-linecap="round" opacity=".28"/>`,
     // Far rim: small pale tufts, spread along the horizon
     ...[[34, 142], [78, 136], [128, 131], [176, 124], [232, 118], [292, 114], [352, 110], [412, 108], [588, 108], [648, 110], [706, 114], [762, 118], [826, 124], [868, 118], [984, 146]].map(([x, y], i) => tuft(x, y, 0.42 + (i % 3) * 0.08, 2)),
     // Midground rim and the grass tongues between the mills
@@ -1165,13 +1360,14 @@ const LABEL_PILL = {
   whiteSpace: 'nowrap',
 };
 
-// dx is the truck's distance from its parking spot; the label and tap area stay put while it is away.
-const Truck = memo(function Truck({ status, dx, facing, label, level, popping, act }) {
-  const idle = status === 'idle';
+// Farm truck parked right beside the Warehouse; clicking it (or the top-right City bar) opens Ship Products.
+// Hidden completely while away delivering to the city (visible on the top-right City bar road instead).
+const Truck = memo(function Truck({ status, level, popping, act }) {
+  if (status !== 'idle') return null;
   return (
     <div
       onClick={act.openTruck}
-      title={idle ? 'Market Truck — Ship goods to earn cash' : 'Truck is on the road — Click to check cargo'}
+      title="Market Truck — Click to ship goods to the city"
       style={{
         position: 'absolute',
         left: TRUCK_PARK.x,
@@ -1182,38 +1378,15 @@ const Truck = memo(function Truck({ status, dx, facing, label, level, popping, a
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
-        minWidth: 82,
+        minWidth: 78,
       }}
     >
-      <div style={{ position: 'relative', transform: `translateX(${dx}px)`, transition: idle ? 'none' : 'transform 0.1s linear' }}>
-        {!idle && (
-          <div aria-hidden="true" style={{ position: 'absolute', inset: 0, transform: `scaleX(${facing})`, pointerEvents: 'none' }}>
-            <Fx name="fx-headlight" style={{ left: 74, top: 34, width: 104, height: 34 }} />
-            <Fx name="fx-taillight" style={{ left: -24, top: 38, width: 34, height: 18 }} />
-            <Fx name="fx-streak" style={{ left: -46, top: 16, '--len': '44px', '--t': '0.5s', animationIterationCount: 'infinite' }} />
-            <Fx name="fx-streak" style={{ left: -56, top: 29, '--len': '52px', '--t': '0.5s', '--d': '-0.25s', animationIterationCount: 'infinite' }} />
-            {[0, 1, 2].map((i) => (
-              <Fx
-                key={i}
-                name="fx-dust"
-                style={{ left: -12 - i * 11, top: 36 - i * 2, width: 20 + i * 4, height: 16 + i * 3, '--n': 'infinite', '--t': '0.7s', '--d': `${-i * 0.23}s` }}
-              />
-            ))}
-          </div>
-        )}
-        <div className={popping ? 'factory-pop' : undefined} style={{ position: 'relative' }}>
-          <TruckSprite size={82} facing={facing} driving={!idle} level={level} />
-        </div>
-      </div>
+      {/* Truck turned left-down facing away from the Warehouse, matching Farm Frenzy 2 */}
       <div
-        style={{
-          ...LABEL_PILL,
-          background: idle ? '#2e7d32' : status === 'returning' ? '#0277bd' : '#c43a0d',
-          marginTop: -2,
-          position: 'relative',
-        }}
+        className={popping ? 'factory-pop' : undefined}
+        style={{ transform: 'rotate(-7deg)', transformOrigin: 'center center' }}
       >
-        {label}
+        <TruckSprite size={84} facing={-1} driving={false} level={level} />
       </div>
     </div>
   );
@@ -1221,15 +1394,12 @@ const Truck = memo(function Truck({ status, dx, facing, label, level, popping, a
 
 // --- Cash upgrades for the truck and warehouse ----------------------------------
 
-// Free ground beside each building, clear of its tap area, fanFactory and hatStudio (stage units).
+// Compact horizontal pill spots flanking the Truck (left) and Warehouse (right), matching Farm Frenzy 2.
 const UPGRADE_SPOT = {
-  truck: { left: 134, width: 94 },
-  warehouse: { left: 345, width: 80 },
+  truck: { left: 254, bottom: 10, width: 92 },
+  warehouse: { left: 558, bottom: 10, width: 92 },
 };
-const UPGRADE_BOTTOM = 8;
 
-// The button grows in stage units as the stage shrinks, to stay about 40px tall with 11px text.
-// The panel around it swallows near misses, so they neither buy nor reach the farm behind.
 const UpgradePanel = memo(function UpgradePanel({ id, level, canAfford, buyable, scale, armKey, act }) {
   const def = SHOP_UPGRADES[id];
   const isMax = level >= def.maxLevel;
@@ -1243,16 +1413,11 @@ const UpgradePanel = memo(function UpgradePanel({ id, level, canAfford, buyable,
       onPointerDown={swallow}
       style={{
         ...UPGRADE_SPOT[id],
-        bottom: UPGRADE_BOTTOM,
         zIndex: Z.foreground + 1,
-        fontSize: Math.max(13.5, px(11, 19.5)),
-        '--upg-h': `${px(40, 70.5)}px`,
+        fontSize: Math.max(11, px(10.5, 13.5)),
+        '--upg-h': `${Math.min(34, px(28, 34))}px`,
       }}
     >
-      <div className="upg-panel-level">
-        <span>Lv {level}</span>
-        <UpgradeBar level={level} maxLevel={def.maxLevel} />
-      </div>
       {isMax ? (
         <span className="upg-max">MAX</span>
       ) : (
@@ -1266,7 +1431,8 @@ const UpgradePanel = memo(function UpgradePanel({ id, level, canAfford, buyable,
             title={`${canAfford ? 'Upgrade' : 'Not enough cash to upgrade'} ${def.name} to Lv ${level + 1} for $${cost}`}
           >
             <span aria-hidden="true">🔨</span>
-            <span>${cost}</span>
+            <span>{cost}</span>
+            <span className="upg-coin-dot" aria-hidden="true" />
           </BuyButton>
         )
       )}
@@ -1275,17 +1441,16 @@ const UpgradePanel = memo(function UpgradePanel({ id, level, canAfford, buyable,
 });
 
 function truckPose(truck) {
-  if (truck.status === 'idle') return { dx: 0, facing: 1, label: 'SELL TRUCK' };
+  if (truck.status === 'idle') {
+    return { progress: 0, totalLeft: 0 };
+  }
   const going = truck.status === 'going';
-  const legTime = truck.duration * (going ? 0.62 : 0.38);
+  const legTime = truck.duration * 0.5;
   const p = legTime > 0 ? Math.min(1, Math.max(0, 1 - truck.timer / legTime)) : 1;
-  const away = going ? p : 1 - p;
-  const secs = Math.ceil(truck.timer);
-  return {
-    dx: Math.round((TRUCK_OFFSTAGE_X - TRUCK_PARK.x) * away * 10) / 10,
-    facing: going ? -1 : 1,
-    label: going ? `+$${truck.pendingCash} (${secs}s)` : `RETURNING (${secs}s)`,
-  };
+  // Road progress: 0 = godown left, 1 = city skyscrapers right (20s whole round trip at Lv 1)
+  const progress = going ? p : 1 - p;
+  const totalLeft = Math.ceil(going ? truck.timer + legTime : truck.timer);
+  return { progress, totalLeft };
 }
 
 // --- Plane ------------------------------------------------------------------
@@ -1714,7 +1879,23 @@ export default function GameBoard({
             act={act}
           />
 
-          <Truck status={state.truck.status} {...truck} level={truckLevel} popping={state.truck.popTimer > 0} act={act} />
+          <CityRoadWidget
+            status={state.truck.status}
+            progress={truck.progress}
+            duration={state.truck.duration}
+            pendingCash={state.truck.pendingCash}
+            totalLeft={truck.totalLeft}
+            money={state.money}
+            act={act}
+          />
+          <Truck
+            status={state.truck.status}
+            totalLeft={truck.totalLeft}
+            pendingCash={state.truck.pendingCash}
+            level={truckLevel}
+            popping={state.truck.popTimer > 0}
+            act={act}
+          />
 
           <UpgradePanel
             id="truck"

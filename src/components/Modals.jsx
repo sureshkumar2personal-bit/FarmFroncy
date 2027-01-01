@@ -748,53 +748,42 @@ export function LevelEndModal({ state, newStars, hasNext, onNext, onRetry, onMap
   const medalStars = state.medal === 'gold' ? 3 : state.medal === 'silver' ? 2 : 1;
   return (
     <Backdrop onClose={() => {}}>
-      <div style={{ textAlign: 'center', padding: '6px 0' }}>
-        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 8 }}>
-          {won ? <MedalBadge medal={state.medal} size={74} /> : <span style={{ fontSize: 58 }}>😢</span>}
+      <div className="level-end-card">
+        <div className="level-end-medal">
+          {won ? <MedalBadge medal={state.medal} size={72} /> : <span className="level-end-emoji">😢</span>}
         </div>
-        <h2 style={{ margin: 0, fontSize: 28, fontWeight: 900, color: won ? '#2e7d32' : '#c62828' }}>
+        <h2 className="level-end-title" style={{ color: won ? '#2e7d32' : '#c62828' }}>
           {won ? `${state.medal.toUpperCase()} MEDAL!` : 'Farm Overrun!'}
         </h2>
-        <p style={{ margin: '6px 0 14px', color: '#6b4c2e', fontWeight: 700 }}>
+        <p className="level-end-sub">
           {won
             ? `Completed "${state.level.name}" in ${formatTime(state.elapsed)}`
-            : 'No producing animals or cash left. Try keeping grass watered & caging bears early!'}
+            : 'No producing animals or cash left. Keep grass watered & cage bears early!'}
         </p>
 
         {won && (
-          <div style={{ display: 'flex', justifyContent: 'center', gap: 6, marginBottom: 12 }}>
+          <div className="level-end-stars">
             {[0, 1, 2].map((i) => (
-              <StarIcon key={i} size={32} filled={i < medalStars} />
+              <StarIcon key={i} size={30} filled={i < medalStars} />
             ))}
           </div>
         )}
 
         {won && newStars > 0 && (
-          <div
-            style={{
-              display: 'inline-block',
-              background: '#fff3cd',
-              border: '2px solid #f0a214',
-              borderRadius: 99,
-              padding: '4px 14px',
-              fontWeight: 900,
-              color: '#8a5600',
-              marginBottom: 14,
-            }}
-          >
+          <div className="level-end-badge">
             +{newStars} New Star{newStars > 1 ? 's' : ''} Earned!
           </div>
         )}
 
-        <div style={{ display: 'flex', justifyContent: 'center', gap: 10, flexWrap: 'wrap', marginTop: 8 }}>
-          <button className="btn-blue" style={{ padding: '10px 18px', fontSize: 15 }} onClick={onMap}>
+        <div className="level-end-actions">
+          <button className="btn-blue" onClick={onMap}>
             Level Map
           </button>
-          <button className="btn-gold" style={{ padding: '10px 18px', fontSize: 15 }} onClick={onRetry}>
+          <button className="btn-gold" onClick={onRetry}>
             Replay
           </button>
           {won && hasNext && (
-            <button className="btn-green" style={{ padding: '10px 22px', fontSize: 15 }} onClick={onNext}>
+            <button className="btn-green" onClick={onNext}>
               Next Level →
             </button>
           )}

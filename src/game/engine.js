@@ -118,6 +118,7 @@ export function createInitialGameState(level, upgrades) {
       floats: [],
       ripples: [],
       puffs: [],
+      waterWaves: [],
       shake: 0,
     },
     medal: null,
@@ -229,27 +230,43 @@ function cellCenter(idx) {
   return { x: m.x + (col + 0.5) * cw, y: m.y + (row + 0.5) * ch };
 }
 
+const GRASS_WATER_RADIUS = 88;
+const GRASS_WAVE_DURATION = 0.42;
+
+function getCircularBoost(dist) {
+  if (dist > GRASS_WATER_RADIUS) return 0;
+  const f = dist / GRASS_WATER_RADIUS;
+  if (f <= 0.38) return 100;
+  if (f <= 0.72) return 86;
+  return 62;
+}
+
+// Schedules an outward-expanding circular water wave from (cx, cy) so grass blooms ring-by-ring.
 function hydratePatch(state, cx, cy) {
   const idx = cellIndexAt(cx, cy);
   if (idx < 0) return false;
-  const col = idx % PLAY_AREA.grassCols;
-  const row = Math.floor(idx / PLAY_AREA.grassCols);
-  let watered = false;
-  for (let dr = -1; dr <= 1; dr++) {
-    for (let dc = -1; dc <= 1; dc++) {
-      const nr = row + dr;
-      const nc = col + dc;
-      if (nr < 0 || nr >= PLAY_AREA.grassRows || nc < 0 || nc >= PLAY_AREA.grassCols) continue;
-      // Diamond/plus + corners slightly softer
-      const boost = dr === 0 && dc === 0 ? 100 : Math.abs(dr) + Math.abs(dc) === 1 ? 82 : 48;
-      const ni = nr * PLAY_AREA.grassCols + nc;
-      if (state.grass[ni] < boost) {
-        state.grass[ni] = boost;
-        watered = true;
-      }
+  let anyNeed = false;
+  for (let i = 0; i < state.grass.length; i++) {
+    const c = cellCenter(i);
+    const boost = getCircularBoost(Math.hypot(c.x - cx, c.y - cy));
+    if (boost > 0 && state.grass[i] < boost) {
+      anyNeed = true;
+      break;
     }
   }
-  return watered;
+  if (!anyNeed) return false;
+  // Center cell starts sprouting immediately so feedback feels instant!
+  if (state.grass[idx] < 100) state.grass[idx] = 100;
+  if (!state.effects.waterWaves) state.effects.waterWaves = [];
+  state.effects.waterWaves.push({
+    cx,
+    cy,
+    r: 0,
+    maxR: GRASS_WATER_RADIUS,
+    duration: GRASS_WAVE_DURATION,
+    age: 0,
+  });
+  return true;
 }
 
 export function spawnItem(state, itemId, x, y, life = 28, isImport = false) {
@@ -280,12 +297,8 @@ export function waterGround(state, x, y) {
     return;
   }
   if (state.water <= 0) {
-    if (state.refillCost === 0 || state.money >= state.refillCost) {
-      refillWell(state);
-    } else {
-      sfx.error();
-      addFloat(state, 500, 108, 'No water!', '#ff8a80');
-    }
+    sfx.error();
+    addFloat(state, 500, 108, 'Well empty! Click Well', '#ff8a80');
     return;
   }
   const watered = hydratePatch(state, x, y);
@@ -501,7 +514,7 @@ function buyLevelUpgrade(state, key, label, x, y) {
 
 // A trip already under way keeps its load and timing; sendTruck reads the new stats next time.
 export function upgradeTruck(state) {
-  if (!buyLevelUpgrade(state, 'truck', 'Truck', 108, 480)) return false;
+  if (!buyLevelUpgrade(state, 'truck', 'Truck', 376, 480)) return false;
   state.truck.popTimer = 0.46;
   return true;
 }
@@ -572,13 +585,13 @@ export function sendTruck(state, cargo = {}, animalCargo = {}) {
   if (totalItems === 0) return false;
   state.truck.status = 'going';
   state.truck.duration = truckStats.tripTime;
-  state.truck.timer = truckStats.tripTime * 0.62;
+  state.truck.timer = truckStats.tripTime * 0.5;
   state.truck.cargo = actualCargo;
   state.truck.animalCargo = actualAnimals;
   state.truck.pendingCash = totalCash;
   state.stats.itemsSold += totalItems;
   sfx.truck();
-  addFloat(state, 108, 480, `Shipping $${totalCash}!`, '#ffe35c');
+  addFloat(state, 376, 480, `Shipping $${totalCash}!`, '#ffe35c');
   return true;
 }
 
@@ -736,13 +749,13 @@ export function stepGame(state, rawDt) {
   if (state.truck.popTimer > 0) state.truck.popTimer = Math.max(0, state.truck.popTimer - dt);
   if (state.warehousePopTimer > 0) state.warehousePopTimer = Math.max(0, state.warehousePopTimer - dt);
 
-  // Update truck (total round trip = truckStats.tripTime: 62% going, 38% returning)
+  // Update truck (total round trip = truckStats.tripTime: 50% going up to town, 50% returning down)
   if (state.truck.status !== 'idle') {
     state.truck.timer -= dt;
     if (state.truck.timer <= 0) {
       if (state.truck.status === 'going') {
         state.truck.status = 'returning';
-        state.truck.timer = state.truck.duration * 0.38;
+        state.truck.timer = state.truck.duration * 0.5;
       } else {
         const cash = state.truck.pendingCash;
         state.money += cash;
@@ -752,7 +765,7 @@ export function stepGame(state, rawDt) {
         state.truck.cargo = {};
         state.truck.animalCargo = {};
         sfx.cash();
-        addFloat(state, 108, 490, `+$${cash}!`, '#ffe35c');
+        addFloat(state, 376, 485, `+$${cash}!`, '#ffe35c');
       }
     }
   }
@@ -1170,6 +1183,26 @@ export function stepGame(state, rawDt) {
   for (let i = state.effects.puffs.length - 1; i >= 0; i--) {
     state.effects.puffs[i].life -= dt;
     if (state.effects.puffs[i].life <= 0) state.effects.puffs.splice(i, 1);
+  }
+  // Expand circular water waves so grass grows radially outward from the tap point
+  const waves = state.effects.waterWaves || [];
+  for (let i = waves.length - 1; i >= 0; i--) {
+    const w = waves[i];
+    w.age += dt;
+    const p = Math.min(1, w.age / w.duration);
+    // Ease-out expansion feels like a splashing drop spreading across dirt
+    w.r = w.maxR * (1 - Math.pow(1 - p, 2));
+    for (let gi = 0; gi < state.grass.length; gi++) {
+      const c = cellCenter(gi);
+      const d = Math.hypot(c.x - w.cx, c.y - w.cy);
+      if (d <= w.r) {
+        const boost = getCircularBoost(d);
+        if (boost > 0 && state.grass[gi] < boost) {
+          state.grass[gi] = boost;
+        }
+      }
+    }
+    if (p >= 1) waves.splice(i, 1);
   }
 
   // Check Win Condition (Campaign levels only)

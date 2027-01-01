@@ -63,7 +63,7 @@ button:disabled {
   width: 100vw;
   width: var(--vp-w, 100vw);
   height: 100vh;
-  height: var(--vp-h, 100dvh);
+  height: var(--vp-h, 100vh);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -132,7 +132,7 @@ button:disabled {
   width: 100%;
   height: 100vh;
   height: 100dvh;
-  height: var(--vp-h, 100dvh);
+  height: var(--vp-h, 100vh);
   background:
     radial-gradient(circle at 82% 14%, rgba(255, 244, 168, 0.95) 0%, rgba(255, 224, 102, 0.5) 14%, transparent 32%),
     linear-gradient(180deg, #56b9f5 0%, #8ed5ff 35%, #84d652 36%, #59ac2e 70%, #3d7d1f 100%);
@@ -331,7 +331,7 @@ button:disabled {
   width: 100%;
   height: 100vh;
   height: 100dvh;
-  height: var(--vp-h, 100dvh);
+  height: var(--vp-h, 100vh);
   /* .app-shell centres a 100vh box: pin to its top so the bottom corners clear the browser toolbar */
   margin-bottom: auto;
   overflow: hidden;
@@ -751,7 +751,9 @@ button.map-node:active:not(:disabled) {
 
 /* Rotated portrait: the stage's height is the phone's width, and its edges map to other insets */
 .auto-landscape .village-map-screen {
+  width: 100%;
   height: 100%;
+  margin: 0;
   --map-safe-top: max(6px, env(safe-area-inset-right));
   --map-safe-right: max(8px, env(safe-area-inset-bottom));
   --map-safe-bottom: max(8px, env(safe-area-inset-left));
@@ -760,7 +762,7 @@ button.map-node:active:not(:disabled) {
 
 @supports not (width: 1cqw) {
   .auto-landscape .village-map-canvas {
-    width: min(100%, 133.33dvw);
+    width: min(100%, 133.33vw);
   }
 }
 
@@ -1071,6 +1073,23 @@ button.map-node:active:not(:disabled) {
   0%   { opacity: 1; transform: translate(-50%, 0) scale(0.95); }
   20%  { opacity: 1; transform: translate(-50%, -14px) scale(1.12); }
   100% { opacity: 0; transform: translate(-50%, -48px) scale(1); }
+}
+
+@keyframes roadShine {
+  0%   { stroke-dashoffset: 320; opacity: 0.25; }
+  45%  { opacity: 0.72; }
+  100% { stroke-dashoffset: -320; opacity: 0.25; }
+}
+
+.road-shine-overlay {
+  animation: roadShine 3.8s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .road-shine-overlay {
+    animation: none;
+    opacity: 0.45;
+  }
 }
 
 @keyframes waddle {
@@ -1435,13 +1454,13 @@ button.mill-static-btn:active:not(:disabled) {
 
 .water-ripple {
   position: absolute;
-  border-radius: 99px;
-  border: 3px solid rgba(115, 212, 255, 0.9);
-  background: rgba(115, 212, 255, 0.25);
-  width: 56px;
-  height: 40px;
+  border-radius: 50%;
+  border: 3px solid rgba(115, 212, 255, 0.92);
+  background: radial-gradient(circle, rgba(128, 224, 255, 0.32) 0%, rgba(115, 212, 255, 0.12) 60%, transparent 100%);
+  width: 112px;
+  height: 112px;
   pointer-events: none;
-  animation: ripplePop 0.55s ease-out forwards;
+  animation: ripplePop 0.5s ease-out forwards;
   z-index: 15;
 }
 
@@ -1887,25 +1906,37 @@ button.mill-static-btn:active:not(:disabled) {
   opacity: 0;
 }
 .truck-wheel {
-  top: 67.5%;
-  width: 18.6%;
-  aspect-ratio: 1;
+  top: 81.03%;
+  width: 8.6%;
+  height: 12.6%;
   border-radius: 50%;
-  background: conic-gradient(rgba(224, 230, 236, 0.75), rgba(70, 74, 80, 0.55) 60deg, rgba(224, 230, 236, 0.75) 120deg, rgba(70, 74, 80, 0.55) 180deg, rgba(224, 230, 236, 0.75) 240deg, rgba(70, 74, 80, 0.55) 300deg, rgba(224, 230, 236, 0.75));
-  animation: millGearSpin 0.3s linear infinite;
+  background: conic-gradient(
+    rgba(255, 255, 255, 0.72) 0deg 28deg,
+    rgba(45, 55, 68, 0.55) 28deg 90deg,
+    rgba(255, 255, 255, 0.72) 90deg 118deg,
+    rgba(45, 55, 68, 0.55) 118deg 180deg,
+    rgba(255, 255, 255, 0.72) 180deg 208deg,
+    rgba(45, 55, 68, 0.55) 208deg 270deg,
+    rgba(255, 255, 255, 0.72) 270deg 298deg,
+    rgba(45, 55, 68, 0.55) 298deg 360deg
+  );
+  animation: truckWheelSpin var(--wheel-dur, 2.32s) linear infinite;
+}
+@keyframes truckWheelSpin {
+  0%   { transform: translate(-50%, -50%) rotate(0deg); }
+  100% { transform: translate(-50%, -50%) rotate(360deg); }
 }
 .truck-sprite.is-driving .truck-body {
-  animation: truckSuspension 0.46s ease-in-out infinite;
+  animation: truckSuspension 0.9s ease-in-out infinite;
 }
 .truck-sprite.is-driving .truck-headlamp,
 .truck-sprite.is-driving .truck-taillamp {
   opacity: 1;
 }
+/* Smooth asphalt cruise: ultra-subtle road hum instead of hopping/bouncing */
 @keyframes truckSuspension {
-  0%, 100% { transform: translateY(0) rotate(0deg); }
-  30%      { transform: translateY(-1.8px) rotate(-0.7deg); }
-  62%      { transform: translateY(0.4px) rotate(0.5deg); }
-  80%      { transform: translateY(-0.8px) rotate(0deg); }
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-0.35px); }
 }
 
 /* Plane */
@@ -2115,38 +2146,44 @@ button.mill-static-btn:active:not(:disabled) {
   font-weight: 900;
 }
 
-/* On the farm board: sized in stage units by GameBoard */
+/* On the farm board: compact horizontal pill buttons matching Farm Frenzy 2 */
 .upg-panel {
   position: absolute;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  align-items: center;
+  gap: 2px;
   cursor: default;
   font-weight: 900;
 }
-.upg-panel-level {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 1px 5px;
-  border: 1.5px solid #6b411c;
-  border-radius: 8px;
-  background: #fff6dc;
-  color: #3b220e;
-  line-height: 1.1;
-  white-space: nowrap;
-}
 .upg-panel .upg-buy {
-  flex-direction: column;
-  gap: 0;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
   width: 100%;
   height: var(--upg-h);
-  padding: 0;
+  padding: 0 7px;
+  border-radius: 99px;
   font-size: inherit;
+}
+.upg-coin-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: radial-gradient(circle at 35% 35%, #fff9c4 0%, #ffca28 60%, #d48b00 100%);
+  border: 1.2px solid #7d4a07;
+}
+.upg-buy.is-locked .upg-coin-dot {
+  background: radial-gradient(circle at 35% 35%, #f5f5f5 0%, #d4d0c8 65%, #9e9991 100%);
+  border-color: #555;
 }
 .upg-panel .upg-max {
   width: 100%;
-  height: calc(var(--upg-h) * 0.6);
+  height: var(--upg-h);
+  border-radius: 99px;
+  font-size: inherit;
 }
 
 /* In a window header, between the title and the close button */
@@ -2309,6 +2346,78 @@ button.mill-static-btn:active:not(:disabled) {
 .auto-landscape .modal-card.wide {
   width: min(820px, 96%);
 }
+
+/* Level Complete / Fail Popup — crisp on desktop & zero-scroll on mobile landscape */
+.level-end-card {
+  text-align: center;
+  padding: 6px 0;
+}
+.level-end-medal {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 8px;
+}
+.level-end-emoji {
+  font-size: 56px;
+  line-height: 1;
+}
+.level-end-title {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 900;
+  line-height: 1.1;
+}
+.level-end-sub {
+  margin: 6px 0 12px;
+  color: #6b4c2e;
+  font-weight: 700;
+  font-size: 14px;
+}
+.level-end-stars {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.level-end-badge {
+  display: inline-block;
+  background: #fff3cd;
+  border: 2px solid #f0a214;
+  border-radius: 99px;
+  padding: 4px 14px;
+  font-weight: 900;
+  font-size: 13px;
+  color: #8a5600;
+  margin-bottom: 12px;
+}
+.level-end-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.level-end-actions button {
+  padding: 10px 18px;
+  font-size: 15px;
+}
+
+.auto-landscape .modal-card:has(.level-end-card) {
+  padding: 10px 16px;
+  overflow: hidden;
+  width: min(460px, 92%);
+}
+.auto-landscape .level-end-card { padding: 0; }
+.auto-landscape .level-end-medal { margin-bottom: 3px; }
+.auto-landscape .level-end-medal svg { width: 48px; height: 48px; }
+.auto-landscape .level-end-emoji { font-size: 40px; }
+.auto-landscape .level-end-title { font-size: 21px; }
+.auto-landscape .level-end-sub { margin: 3px 0 6px; font-size: 12px; }
+.auto-landscape .level-end-stars { gap: 4px; margin-bottom: 6px; }
+.auto-landscape .level-end-stars svg { width: 22px; height: 22px; }
+.auto-landscape .level-end-badge { padding: 2px 10px; font-size: 11px; margin-bottom: 7px; }
+.auto-landscape .level-end-actions { flex-wrap: nowrap; gap: 8px; margin-top: 4px; }
+.auto-landscape .level-end-actions button { padding: 7px 14px; font-size: 13px; white-space: nowrap; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
@@ -2740,11 +2849,11 @@ button.mill-static-btn:active:not(:disabled) {
   position: fixed !important;
   top: 0;
   left: 100vw;
-  left: var(--vp-w, 100dvw);
+  left: var(--vp-w, 100vw);
   width: 100vh !important;
-  width: var(--vp-h, 100dvh) !important;
+  width: var(--vp-h, 100vh) !important;
   height: 100vw !important;
-  height: var(--vp-w, 100dvw) !important;
+  height: var(--vp-w, 100vw) !important;
   transform: rotate(90deg);
   transform-origin: top left;
   overflow: hidden;
@@ -2879,7 +2988,8 @@ button.mill-static-btn:active:not(:disabled) {
 .game-layout.auto-landscape .mobile-goals-hud {
   position: absolute;
   top: 6px;
-  right: 118px;
+  left: 92px;
+  right: auto;
   z-index: 40;
   display: flex;
   align-items: center;
@@ -3121,7 +3231,7 @@ button.mill-static-btn:active:not(:disabled) {
     align-items: stretch;
     height: 100vh;
     height: 100dvh;
-    height: var(--vp-h, 100dvh);
+    height: var(--vp-h, 100vh);
     padding: max(4px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right))
       max(4px, env(safe-area-inset-bottom)) max(4px, env(safe-area-inset-left));
     gap: 6px;
@@ -3283,7 +3393,7 @@ button.mill-static-btn:active:not(:disabled) {
   .mobile-menu-drawer {
     width: min(310px, calc(100vw - 110px));
     max-height: calc(100vh - 16px);
-    max-height: calc(var(--vp-h, 100dvh) - 16px);
+    max-height: calc(var(--vp-h, 100vh) - 16px);
     overflow-y: auto;
     padding: 10px 12px;
     display: flex;
@@ -3358,7 +3468,8 @@ button.mill-static-btn:active:not(:disabled) {
   .mobile-goals-hud {
     position: fixed;
     top: max(6px, env(safe-area-inset-top));
-    right: max(118px, env(safe-area-inset-right));
+    left: max(92px, calc(env(safe-area-inset-left) + 90px));
+    right: auto;
     z-index: 40;
     display: flex;
     align-items: center;
@@ -3366,6 +3477,24 @@ button.mill-static-btn:active:not(:disabled) {
     gap: 5px;
     pointer-events: none;
   }
+
+  .modal-card:has(.level-end-card) {
+    padding: 10px 16px;
+    overflow: hidden;
+    width: min(460px, 92vw);
+    max-height: calc(var(--vp-h, 100vh) - 12px);
+  }
+  .level-end-card { padding: 0; }
+  .level-end-medal { margin-bottom: 3px; }
+  .level-end-medal svg { width: 48px; height: 48px; }
+  .level-end-emoji { font-size: 40px; }
+  .level-end-title { font-size: 21px; }
+  .level-end-sub { margin: 3px 0 6px; font-size: 12px; }
+  .level-end-stars { gap: 4px; margin-bottom: 6px; }
+  .level-end-stars svg { width: 22px; height: 22px; }
+  .level-end-badge { padding: 2px 10px; font-size: 11px; margin-bottom: 7px; }
+  .level-end-actions { flex-wrap: nowrap; gap: 8px; margin-top: 4px; }
+  .level-end-actions button { padding: 7px 14px; font-size: 13px; white-space: nowrap; }
 
   .goal-pill,
   .inv-chip {
@@ -3384,7 +3513,7 @@ button.mill-static-btn:active:not(:disabled) {
   .ship-scroll {
     width: min(860px, 98vw);
     max-height: calc(100vh - 10px);
-    max-height: calc(var(--vp-h, 100dvh) - 10px);
+    max-height: calc(var(--vp-h, 100vh) - 10px);
     padding: 7px 10px 7px;
     border-width: 3px;
     border-radius: 14px;

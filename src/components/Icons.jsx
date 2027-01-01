@@ -735,13 +735,19 @@ export function BuyButton({ canBuy, onBuy, armKey, spaceBuys = true, className =
   );
 }
 
-export function TruckSprite({ size = 82, facing = 1, driving = false, level = 1 }) {
+export function TruckSprite({ size = 82, facing = 1, driving = false, level = 1, wheelDuration = 1.95 }) {
   const height = Math.round(size * 0.68);
   const src = '/assets/environment/truck.png';
   return (
     <div
       className={`truck-sprite${driving ? ' is-driving' : ''}`}
-      style={{ width: size, height, transform: `scaleX(${facing})`, '--sun': facing < 0 ? -1 : 1 }}
+      style={{
+        width: size,
+        height,
+        transform: `scaleX(${facing})`,
+        '--sun': facing < 0 ? -1 : 1,
+        '--wheel-dur': `${wheelDuration}s`,
+      }}
     >
       <i className="truck-shadow" aria-hidden="true" />
       <i className="tyre-shadow" aria-hidden="true" style={{ left: '14%' }} />
@@ -763,8 +769,8 @@ export function TruckSprite({ size = 82, facing = 1, driving = false, level = 1 
       </div>
       {driving && (
         <>
-          <i className="truck-wheel" aria-hidden="true" style={{ left: '16.2%' }} />
-          <i className="truck-wheel" aria-hidden="true" style={{ left: '67.4%' }} />
+          <i className="truck-wheel" aria-hidden="true" style={{ left: '23.44%' }} />
+          <i className="truck-wheel" aria-hidden="true" style={{ left: '76.17%' }} />
         </>
       )}
     </div>

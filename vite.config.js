@@ -7,4 +7,7 @@ export default defineConfig({
     port: 5173,
     open: false,
   },
+  preview: {
+    port: 5173,
+  },
 });
